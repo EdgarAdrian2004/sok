@@ -12,6 +12,11 @@ namespace SOK.UI.Tests.Application;
 
 public sealed class ProfileManagerTests
 {
+    private static readonly JsonSerializerOptions ExportJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     [Fact]
     public async Task GetActiveProfileAsync_SinConfiguracion_DevuelveElPerfilPorDefecto()
     {
@@ -220,7 +225,7 @@ public sealed class ProfileManagerTests
 
             var dto = JsonSerializer.Deserialize<ProfileExportDto>(
                 await File.ReadAllTextAsync(path),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                ExportJsonOptions);
 
             Assert.NotNull(dto);
             Assert.Equal(ProfileExportDto.CurrentSchemaVersion, dto!.SchemaVersion);

@@ -173,5 +173,6 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer.Stop();
+        GC.SuppressFinalize(this);
     }
 }

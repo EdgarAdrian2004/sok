@@ -357,7 +357,7 @@ public sealed class ServiceManagerTests : IDisposable
             Times.Once);
     }
 
-    private Dictionary<string, ServiceSnapshot> CreateState()
+    private static Dictionary<string, ServiceSnapshot> CreateState()
     {
         var state = new Dictionary<string, ServiceSnapshot>(StringComparer.OrdinalIgnoreCase);
 

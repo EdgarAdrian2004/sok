@@ -13,6 +13,11 @@ namespace SOK.Application.Services;
 /// </summary>
 public sealed class BackupManager : IBackupManager
 {
+    private static readonly JsonSerializerOptions ManifestJsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
     private readonly IRegistryBackupService _registryBackupService;
     private readonly IServicesBackupService _servicesBackupService;
     private readonly IBackupRepository _backupRepository;
@@ -58,10 +63,7 @@ public sealed class BackupManager : IBackupManager
                 Services = servicesFilePath
             };
 
-            var manifestJson = JsonSerializer.Serialize(manifest, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
+            var manifestJson = JsonSerializer.Serialize(manifest, ManifestJsonOptions);
 
             await File.WriteAllTextAsync(manifestPath, manifestJson, cancellationToken).ConfigureAwait(false);
 

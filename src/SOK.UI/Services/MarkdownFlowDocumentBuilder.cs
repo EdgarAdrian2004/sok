@@ -234,7 +234,7 @@ public static class MarkdownFlowDocumentBuilder
 
         var columnCount = table
             .OfType<MdTableRow>()
-            .Select(row => row.Count())
+            .Select(row => row.Count)
             .DefaultIfEmpty(0)
             .Max();
 
