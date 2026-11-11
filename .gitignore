@@ -49,6 +49,7 @@ graphify-out/
 # Publish / despliegue
 publish/
 *.pubxml
+!src/SOK.UI/Properties/PublishProfiles/*.pubxml
 *.publishproj
 PublishScripts/
 

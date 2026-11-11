@@ -1,0 +1,26 @@
+# SOK - Normalizacion de finales de linea y binarios.
+# Los fuentes se versionan con LF; Visual Studio los convierte a CRLF segun
+# la configuracion de cada equipo, pero los diffs no mezclan finales de linea.
+
+* text=auto eol=lf
+
+# Solucion y proyectos de .NET.
+*.sln    text eol=crlf
+*.csproj text eol=crlf
+*.props  text eol=crlf
+*.targets text eol=crlf
+*.pubxml text eol=crlf
+
+# Scripts y exportaciones de registro de Windows.
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+*.reg    text eol=crlf
+
+# Binarios.
+*.png    binary
+*.ico    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.db     binary

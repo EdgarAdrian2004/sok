@@ -1,0 +1,69 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,md}]
+indent_size = 2
+
+[*.csproj]
+indent_size = 2
+
+# Archivos de Visual Studio y scripts de Windows usan CRLF.
+[*.{sln,csproj,props,targets,pubxml}]
+end_of_line = crlf
+
+[*.{ps1,cmd,bat,reg}]
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false
+
+# ---------- Estilo C# ----------
+[*.cs]
+dotnet_sort_system_directives_first = true
+csharp_new_line_before_open_brace = all
+csharp_indent_labels = one_less_than_case
+
+dotnet_style_qualification_for_field = true:suggestion
+dotnet_style_qualification_for_property = false:suggestion
+dotnet_style_qualification_for_method = false:suggestion
+dotnet_style_qualification_for_event = false:suggestion
+
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+
+# ---------- Analizadores ----------
+# ConfigureAwait se exige en Application/Infrastructure; la UI lo maneja con
+# el dispatcher.
+dotnet_diagnostic.CA2007.severity = suggestion
+
+# En la infraestructura Windows se capturan Exception de forma intencionada
+# para convertirlas en resultados o fallos controlados.
+dotnet_diagnostic.CA1031.severity = none
+
+# SOK expone sus API con tipos de interfaz (IReadOnlyList, ICollection) para
+# no acoplar a la implementacion; el analizador sugiere tipos concretos.
+dotnet_diagnostic.CA1859.severity = none
+
+# El codigo usa LINQ sobre colecciones indexables de forma intencionada.
+dotnet_diagnostic.CA1826.severity = none
+
+# Falso positivo conocido de los proyectos temporales de WPF
+# (SOK.UI_*_wpftmp) al analizar los ViewModels.
+dotnet_diagnostic.CA1050.severity = none
+
+# En las pruebas los arreglos inline de InlineData no son un camino caliente.
+[src/SOK.UI.Tests/**.cs]
+dotnet_diagnostic.CA1861.severity = none
+
+# SOK serializa JSON con nombres PascalCase para mantener compatibilidad con
+# los respaldos existentes.
+dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1307.severity = suggestion
