@@ -34,6 +34,33 @@ public sealed class WindowsIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task SystemInfoProvider_ComparteLaFuenteDeMemoriaConMemoryProvider()
+    {
+        var systemInfo = new SystemInfoProvider();
+        var memory = new MemoryProvider();
+
+        var snapshot = await systemInfo.GetSnapshotAsync();
+        var memorySnapshot = await memory.GetSnapshotAsync();
+
+        Assert.Equal(memorySnapshot.TotalBytes, snapshot.RamTotalBytes);
+        Assert.InRange(snapshot.RamUsedBytes, 0, snapshot.RamTotalBytes);
+        Assert.InRange(snapshot.RamUsagePercent, 0, 100);
+    }
+
+    [Fact]
+    public async Task SystemInfoProvider_DosLecturasDevuelvenCpuEnRango()
+    {
+        var provider = new SystemInfoProvider();
+
+        var first = await provider.GetSnapshotAsync();
+        var second = await provider.GetSnapshotAsync();
+
+        Assert.InRange(first.CpuUsagePercent, 0, 100);
+        Assert.InRange(second.CpuUsagePercent, 0, 100);
+        Assert.True(second.Uptime >= TimeSpan.Zero);
+    }
+
+    [Fact]
     public async Task ServicesBackupService_GeneraUnJsonConServicios()
     {
         var service = new ServicesBackupService();
