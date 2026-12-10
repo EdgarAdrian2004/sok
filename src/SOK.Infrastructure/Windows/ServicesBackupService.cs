@@ -2,6 +2,7 @@ using System.Management;
 using System.Runtime.Versioning;
 using System.Text.Json;
 using SOK.Application.Abstractions;
+using SOK.Application.DTOs;
 
 namespace SOK.Infrastructure.Windows;
 
@@ -75,11 +76,11 @@ public sealed class ServicesBackupService : IServicesBackupService
         return filePath;
     }
 
-    private static List<ServiceBackupEntry> ReadServices(
+    private static List<ServiceBackupEntryDto> ReadServices(
         IReadOnlySet<string>? filter,
         CancellationToken cancellationToken)
     {
-        var services = new List<ServiceBackupEntry>();
+        var services = new List<ServiceBackupEntryDto>();
 
         try
         {
@@ -98,11 +99,13 @@ public sealed class ServicesBackupService : IServicesBackupService
                     continue;
                 }
 
-                services.Add(new ServiceBackupEntry(
-                    name,
-                    service["DisplayName"]?.ToString() ?? string.Empty,
-                    service["StartMode"]?.ToString() ?? string.Empty,
-                    service["State"]?.ToString() ?? string.Empty));
+                services.Add(new ServiceBackupEntryDto
+                {
+                    Name = name,
+                    DisplayName = service["DisplayName"]?.ToString() ?? string.Empty,
+                    StartMode = service["StartMode"]?.ToString() ?? string.Empty,
+                    State = service["State"]?.ToString() ?? string.Empty
+                });
             }
         }
         catch (OperationCanceledException)
@@ -118,10 +121,4 @@ public sealed class ServicesBackupService : IServicesBackupService
 
         return services;
     }
-
-    private sealed record ServiceBackupEntry(
-        string Name,
-        string DisplayName,
-        string StartMode,
-        string State);
 }
