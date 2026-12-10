@@ -61,6 +61,7 @@ public sealed class MemoryViewModelTests
             120,
             100,
             20,
+            0,
             512L * 1024 * 1024,
             "Se liberó memoria de 100 de 120 procesos.");
 
@@ -184,6 +185,7 @@ public sealed class MemoryViewModelTests
             80,
             70,
             10,
+            0,
             256L * 1024 * 1024,
             "Liberación automática ejecutada.");
 
