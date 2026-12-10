@@ -63,11 +63,6 @@ public sealed class ProfileManager : IProfileManager
             .GetAllAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        foreach (var profile in profiles ?? Array.Empty<Profile>())
-        {
-            await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
-        }
-
         return profiles ?? Array.Empty<Profile>();
     }
 
@@ -86,7 +81,6 @@ public sealed class ProfileManager : IProfileManager
 
             if (profile is not null)
             {
-                await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
                 return profile;
             }
         }
@@ -159,8 +153,6 @@ public sealed class ProfileManager : IProfileManager
             .ConfigureAwait(false)
             ?? throw new ArgumentException($"No existe el perfil con identificador {profileId}.", nameof(profileId));
 
-        await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
-
         var settings = await _profileSettingRepository
             .GetByProfileIdAsync(profile.Id, cancellationToken)
             .ConfigureAwait(false);
@@ -183,6 +175,7 @@ public sealed class ProfileManager : IProfileManager
 
         var failures = new List<string>();
         var backupPaths = new List<string>();
+        var backupIds = new List<int>();
         var telemetryApplied = 0;
         var telemetryFailed = 0;
         var servicesApplied = 0;
@@ -210,6 +203,7 @@ public sealed class ProfileManager : IProfileManager
                 telemetryFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
 
             if (enable.Count > 0)
@@ -222,6 +216,7 @@ public sealed class ProfileManager : IProfileManager
                 telemetryFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
         }
 
@@ -246,6 +241,7 @@ public sealed class ProfileManager : IProfileManager
                 servicesFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
 
             if (enable.Count > 0)
@@ -258,6 +254,7 @@ public sealed class ProfileManager : IProfileManager
                 servicesFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
         }
 
@@ -290,10 +287,17 @@ public sealed class ProfileManager : IProfileManager
         var detail = $"Telemetría: {telemetryApplied} aplicadas y {telemetryFailed} con error; " +
                      $"servicios: {servicesApplied} aplicados y {servicesFailed} con error; " +
                      $"memoria: {(memoryApplied ? "configurada" : "sin cambios")}.";
+        if (backupPaths.Count > 0)
+        {
+            detail += " Respaldos: " + string.Join("; ", backupPaths);
+        }
+
         if (!success)
         {
             detail += " Fallos: " + string.Join("; ", failures);
         }
+
+        var lastBackupId = backupIds.Count > 0 ? backupIds[^1] : (int?)null;
 
         await _logService.LogAsync(
             LogModule.Perfiles,
@@ -301,7 +305,7 @@ public sealed class ProfileManager : IProfileManager
             profile.Name,
             success ? ActionResult.Exitoso : ActionResult.Fallido,
             detail,
-            null,
+            lastBackupId,
             cancellationToken).ConfigureAwait(false);
 
         return ProfileOperationResult.Completed(
@@ -328,8 +332,6 @@ public sealed class ProfileManager : IProfileManager
             .GetByIdAsync(profileId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new ArgumentException($"No existe el perfil con identificador {profileId}.", nameof(profileId));
-
-        await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
 
         var settings = await _profileSettingRepository
             .GetByProfileIdAsync(profile.Id, cancellationToken)
@@ -415,16 +417,8 @@ public sealed class ProfileManager : IProfileManager
         };
 
         profile.Id = await _profileRepository
-            .AddAsync(profile, cancellationToken)
+            .AddWithSettingsAsync(profile, settings, cancellationToken)
             .ConfigureAwait(false);
-
-        foreach (var setting in settings)
-        {
-            setting.ProfileId = profile.Id;
-            await _profileSettingRepository
-                .AddAsync(setting, cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         await _logService.LogAsync(
             LogModule.Perfiles,
@@ -438,7 +432,24 @@ public sealed class ProfileManager : IProfileManager
         return profile;
     }
 
-    private async Task EnsureDefaultSettingsAsync(
+    /// <summary>
+    /// Completa los ajustes de los perfiles base que aún no los tengan. Se
+    /// invoca una sola vez en el arranque para que las consultas posteriores
+    /// no tengan efectos secundarios.
+    /// </summary>
+    public async Task EnsureDefaultSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        var profiles = await _profileRepository
+            .GetAllAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var profile in profiles ?? Array.Empty<Profile>())
+        {
+            await EnsureDefaultSettingsForProfileAsync(profile, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task EnsureDefaultSettingsForProfileAsync(
         Profile profile,
         CancellationToken cancellationToken)
     {
@@ -624,6 +635,14 @@ public sealed class ProfileManager : IProfileManager
         if (!string.IsNullOrWhiteSpace(path) && !paths.Contains(path, StringComparer.OrdinalIgnoreCase))
         {
             paths.Add(path);
+        }
+    }
+
+    private static void AddBackupId(ICollection<int> ids, int? id)
+    {
+        if (id.HasValue && !ids.Contains(id.Value))
+        {
+            ids.Add(id.Value);
         }
     }
 }

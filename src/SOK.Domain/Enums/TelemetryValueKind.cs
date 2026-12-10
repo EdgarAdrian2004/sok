@@ -6,5 +6,6 @@ namespace SOK.Domain.Enums;
 public enum TelemetryValueKind
 {
     Dword,
+    Qword,
     String
 }

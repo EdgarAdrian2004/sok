@@ -65,6 +65,45 @@ public sealed class LogRepository : ILogRepository
             cancellationToken);
     }
 
+    public Task<IReadOnlyList<LogEntry>> GetSinceAsync(DateTime since, CancellationToken cancellationToken = default)
+    {
+        return QuerySinceAsync(
+            $"SELECT {SelectColumns} FROM Logs WHERE Timestamp >= @Since ORDER BY Timestamp DESC, Id DESC;",
+            since,
+            cancellationToken);
+    }
+
+    public async Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default)
+    {
+        await using var connection = _context.CreateConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM Logs WHERE Timestamp < @Cutoff;";
+        command.Parameters.AddWithValue("@Cutoff", SqliteMapping.ToDb(cutoff));
+
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<LogEntry>> QuerySinceAsync(
+        string sql,
+        DateTime since,
+        CancellationToken cancellationToken)
+    {
+        var entries = new List<LogEntry>();
+
+        await using var connection = _context.CreateConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("@Since", SqliteMapping.ToDb(since));
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            entries.Add(Map(reader));
+        }
+
+        return entries;
+    }
+
     private async Task<IReadOnlyList<LogEntry>> QueryAsync(
         string sql,
         string? module,

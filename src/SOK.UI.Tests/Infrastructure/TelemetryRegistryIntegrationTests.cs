@@ -59,4 +59,32 @@ public sealed class TelemetryRegistryIntegrationTests
 
         Assert.Null(missingValue);
     }
+
+    [Fact]
+    public async Task EscribeYLeeUnValorQwordConservandoElTipo()
+    {
+        var keyName = $@"{TestRoot}\{Guid.NewGuid():N}";
+        var fullPath = $@"HKCU\{keyName}";
+
+        try
+        {
+            var service = new TelemetryRegistryService();
+
+            await service.WriteValueAsync(
+                fullPath,
+                "Grande",
+                "4294967296",
+                TelemetryValueKind.Qword);
+
+            var value = await service.ReadValueAsync(fullPath, "Grande");
+
+            Assert.NotNull(value);
+            Assert.Equal(TelemetryValueKind.Qword, value!.Kind);
+            Assert.Equal("4294967296", value.Value);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(keyName, throwOnMissingSubKey: false);
+        }
+    }
 }

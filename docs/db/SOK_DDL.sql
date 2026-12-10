@@ -5,6 +5,9 @@
 --  IESTP Trujillo - TAP
 --  Version: 1.0 - 04/10/2026
 --  Verificado: si (prueba de ejecucion con SQLite 3.50.4)
+--  Politica de migraciones: PRAGMA user_version guarda la version del
+--  esquema (linea base = 1). Toda migracion nueva se agrega a
+--  SokDbContext.Migrations en orden creciente y tambien a este DDL.
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -13,6 +16,7 @@
 -- PRAGMA foreign_keys = ON; es el error mas comun en .NET.
 -- ------------------------------------------------------------
 PRAGMA foreign_keys = ON;
+PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = WAL;
 
 -- ------------------------------------------------------------
@@ -114,4 +118,14 @@ ON CONFLICT (SettingKey) DO NOTHING;
 
 INSERT INTO Settings (SettingKey, SettingValue)
 VALUES ('ActiveProfileId', '1')
+ON CONFLICT (SettingKey) DO NOTHING;
+
+-- Politica de retencion automatica: 10 respaldos completos y 90 dias de
+-- bitacora. Se puede ajustar desde la tabla Settings sin recompilar.
+INSERT INTO Settings (SettingKey, SettingValue)
+VALUES ('Retention.BackupCount', '10')
+ON CONFLICT (SettingKey) DO NOTHING;
+
+INSERT INTO Settings (SettingKey, SettingValue)
+VALUES ('Retention.LogDays', '90')
 ON CONFLICT (SettingKey) DO NOTHING;

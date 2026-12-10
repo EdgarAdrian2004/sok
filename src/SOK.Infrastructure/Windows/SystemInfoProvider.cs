@@ -1,116 +1,189 @@
-using System.Management;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Microsoft.Win32;
 using SOK.Application.Abstractions;
 using SOK.Application.DTOs;
 
 namespace SOK.Infrastructure.Windows;
 
 /// <summary>
-/// Obtiene el estado del equipo mediante WMI (Win32_OperatingSystem,
-/// Win32_Processor y Win32_LogicalDisk).
+/// Obtiene el estado del equipo sin WMI en el camino caliente: los datos
+/// estáticos se leen una vez del registro y del entorno, la CPU se calcula
+/// con <c>GetSystemTimes</c>, la memoria con <c>GlobalMemoryStatusEx</c> y el
+/// disco con <see cref="DriveInfo"/>.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class SystemInfoProvider : ISystemInfoProvider
 {
+    private const string WindowsVersionKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    private const string ProcessorKey = @"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
+    private const string UnknownProcessor = "Procesador no disponible";
+
+    private static readonly Lazy<StaticSystemInfo> StaticInfo =
+        new(ReadStaticInfo, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private readonly object _cpuSync = new();
+    private ulong _lastIdle;
+    private ulong _lastKernel;
+    private ulong _lastUser;
+    private bool _hasCpuSample;
+
     public Task<SystemSnapshot> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         return Task.Run(ReadSnapshot, cancellationToken);
     }
 
-    private static SystemSnapshot ReadSnapshot()
+    private SystemSnapshot ReadSnapshot()
     {
-        var osName = "Windows";
-        var processorName = "Procesador no disponible";
-        var machineName = Environment.MachineName;
-        var cpuUsage = 0d;
-        long ramTotalBytes = 0;
-        long ramFreeBytes = 0;
-        long diskTotalBytes = 0;
-        long diskFreeBytes = 0;
-        var bootTime = DateTime.Now;
+        var info = StaticInfo.Value;
+        var (ramTotalBytes, ramUsedBytes) = ReadMemory();
+        var (diskTotalBytes, diskFreeBytes) = ReadSystemDisk();
 
+        // GetTickCount64 es aproximado: no descuenta el tiempo en suspensión.
+        var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
+
+        return new SystemSnapshot(
+            info.OsName,
+            info.ProcessorName,
+            info.MachineName,
+            ReadCpuUsage(),
+            ramTotalBytes,
+            ramUsedBytes,
+            diskTotalBytes,
+            diskFreeBytes,
+            uptime);
+    }
+
+    /// <summary>
+    /// Calcula el uso de CPU con la diferencia entre dos muestras de
+    /// <c>GetSystemTimes</c>. La primera llamada solo guarda la línea base.
+    /// </summary>
+    private double ReadCpuUsage()
+    {
+        if (!NativeSystemMethods.TryGetSystemTimes(out var idle, out var kernel, out var user))
+        {
+            return 0;
+        }
+
+        lock (_cpuSync)
+        {
+            if (!_hasCpuSample)
+            {
+                _lastIdle = idle;
+                _lastKernel = kernel;
+                _lastUser = user;
+                _hasCpuSample = true;
+                return 0;
+            }
+
+            var idleDelta = idle - _lastIdle;
+            var kernelDelta = kernel - _lastKernel;
+            var userDelta = user - _lastUser;
+
+            _lastIdle = idle;
+            _lastKernel = kernel;
+            _lastUser = user;
+
+            // kernel incluye el tiempo inactivo: se descuenta para obtener
+            // el tiempo realmente ocupado por el procesador.
+            var total = kernelDelta + userDelta;
+            if (total == 0)
+            {
+                return 0;
+            }
+
+            var busy = total > idleDelta ? total - idleDelta : 0;
+            return Math.Clamp((double)busy / total * 100d, 0, 100);
+        }
+    }
+
+    private static StaticSystemInfo ReadStaticInfo() =>
+        new(ReadOsName(), ReadProcessorName(), Environment.MachineName);
+
+    private static string ReadOsName()
+    {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT Caption, TotalVisibleMemorySize, FreePhysicalMemory, LastBootUpTime FROM Win32_OperatingSystem");
-            using var results = searcher.Get();
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var key = baseKey.OpenSubKey(WindowsVersionKey, writable: false);
 
-            foreach (ManagementBaseObject item in results)
+            if (key is not null)
             {
-                using var os = item;
-                osName = os["Caption"]?.ToString()?.Trim() ?? osName;
-                ramTotalBytes = Convert.ToInt64(os["TotalVisibleMemorySize"] ?? 0) * 1024;
-                ramFreeBytes = Convert.ToInt64(os["FreePhysicalMemory"] ?? 0) * 1024;
-
-                var bootValue = os["LastBootUpTime"]?.ToString();
-                if (!string.IsNullOrWhiteSpace(bootValue))
+                var parts = new[]
                 {
-                    try
-                    {
-                        bootTime = ManagementDateTimeConverter.ToDateTime(bootValue);
-                    }
-                    catch
-                    {
-                        // Si WMI devuelve un formato inesperado se conserva la hora actual.
-                    }
-                }
+                    key.GetValue("ProductName") as string,
+                    key.GetValue("DisplayVersion") as string,
+                    key.GetValue("CurrentBuild") as string
+                };
 
-                break;
+                var name = string.Join(
+                    " ",
+                    parts
+                        .Where(part => !string.IsNullOrWhiteSpace(part))
+                        .Select(part => part!.Trim()));
+
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    return name;
+                }
             }
         }
         catch
         {
-            // El panel muestra valores parciales si WMI no está disponible.
+            // Se usa la descripción del runtime como respaldo.
         }
 
+        return RuntimeInformation.OSDescription;
+    }
+
+    private static string ReadProcessorName()
+    {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, LoadPercentage FROM Win32_Processor");
-            using var results = searcher.Get();
+            using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var key = baseKey.OpenSubKey(ProcessorKey, writable: false);
 
-            foreach (ManagementBaseObject item in results)
+            var name = (key?.GetValue("ProcessorNameString") as string)?.Trim();
+            if (!string.IsNullOrWhiteSpace(name))
             {
-                using var processor = item;
-                processorName = processor["Name"]?.ToString()?.Trim() ?? processorName;
-                if (processor["LoadPercentage"] is not null)
-                {
-                    cpuUsage = Convert.ToDouble(processor["LoadPercentage"]);
-                }
-
-                break;
+                return name;
             }
         }
         catch
         {
-            // Se conserva el valor por defecto.
+            // Se usa el texto por defecto.
         }
 
+        return UnknownProcessor;
+    }
+
+    private static (long TotalBytes, long UsedBytes) ReadMemory()
+    {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT DeviceID, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3");
-            using var results = searcher.Get();
+            var status = NativeMemoryMethods.GetMemoryStatus();
+            var total = ToInt64(status.TotalPhys);
+            var available = ToInt64(status.AvailPhys);
+            return (total, Math.Max(0, total - available));
+        }
+        catch
+        {
+            return (0, 0);
+        }
+    }
 
-            ManagementBaseObject? selectedDisk = null;
-            foreach (ManagementBaseObject item in results)
+    private static (long TotalBytes, long FreeBytes) ReadSystemDisk()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Environment.SystemDirectory);
+            if (!string.IsNullOrWhiteSpace(root))
             {
-                var deviceId = item["DeviceID"]?.ToString();
-                if (string.Equals(deviceId, "C:", StringComparison.OrdinalIgnoreCase))
+                var drive = new DriveInfo(root);
+                if (drive.IsReady)
                 {
-                    selectedDisk = item;
-                    break;
-                }
-
-                selectedDisk ??= item;
-            }
-
-            if (selectedDisk is not null)
-            {
-                using (selectedDisk)
-                {
-                    diskTotalBytes = Convert.ToInt64(selectedDisk["Size"] ?? 0);
-                    diskFreeBytes = Convert.ToInt64(selectedDisk["FreeSpace"] ?? 0);
+                    return (drive.TotalSize, drive.AvailableFreeSpace);
                 }
             }
         }
@@ -119,21 +192,14 @@ public sealed class SystemInfoProvider : ISystemInfoProvider
             // Se conservan los valores por defecto.
         }
 
-        var uptime = DateTime.Now - bootTime;
-        if (uptime < TimeSpan.Zero)
-        {
-            uptime = TimeSpan.Zero;
-        }
-
-        return new SystemSnapshot(
-            osName,
-            processorName,
-            machineName,
-            Math.Clamp(cpuUsage, 0, 100),
-            ramTotalBytes,
-            Math.Max(0, ramTotalBytes - ramFreeBytes),
-            diskTotalBytes,
-            diskFreeBytes,
-            uptime);
+        return (0, 0);
     }
+
+    private static long ToInt64(ulong value) =>
+        value > long.MaxValue ? long.MaxValue : (long)value;
+
+    private sealed record StaticSystemInfo(
+        string OsName,
+        string ProcessorName,
+        string MachineName);
 }

@@ -12,6 +12,11 @@ namespace SOK.UI.Tests.Application;
 
 public sealed class ProfileManagerTests
 {
+    private static readonly JsonSerializerOptions ExportJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     [Fact]
     public async Task GetActiveProfileAsync_SinConfiguracion_DevuelveElPerfilPorDefecto()
     {
@@ -220,7 +225,7 @@ public sealed class ProfileManagerTests
 
             var dto = JsonSerializer.Deserialize<ProfileExportDto>(
                 await File.ReadAllTextAsync(path),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                ExportJsonOptions);
 
             Assert.NotNull(dto);
             Assert.Equal(ProfileExportDto.CurrentSchemaVersion, dto!.SchemaVersion);
@@ -245,13 +250,13 @@ public sealed class ProfileManagerTests
             .Setup(repository => repository.GetByNameAsync("Gamer (importado)", It.IsAny<CancellationToken>()))
             .ReturnsAsync((Profile?)null);
         profiles
-            .Setup(repository => repository.AddAsync(It.IsAny<Profile>(), It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.AddWithSettingsAsync(
+                It.IsAny<Profile>(),
+                It.IsAny<IReadOnlyList<ProfileSetting>>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(10);
 
         var profileSettings = new Mock<IProfileSettingRepository>();
-        profileSettings
-            .Setup(repository => repository.AddAsync(It.IsAny<ProfileSetting>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
 
         var manager = CreateManager(profiles: profiles, profileSettings: profileSettings);
         var path = Path.Combine(Path.GetTempPath(), $"sok-import-{Guid.NewGuid():N}.json");
@@ -277,11 +282,18 @@ public sealed class ProfileManagerTests
             Assert.Equal("Gamer (importado)", imported.Name);
             Assert.Equal(ProfileType.Personalizado, imported.Type);
 
+            profiles.Verify(
+                repository => repository.AddWithSettingsAsync(
+                    It.Is<Profile>(profile => profile.Name == "Gamer (importado)"),
+                    It.Is<IReadOnlyList<ProfileSetting>>(settings => settings.Count == 2),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+
             profileSettings.Verify(
                 repository => repository.AddAsync(
-                    It.Is<ProfileSetting>(setting => setting.ProfileId == 10),
+                    It.IsAny<ProfileSetting>(),
                     It.IsAny<CancellationToken>()),
-                Times.Exactly(2));
+                Times.Never);
         }
         finally
         {
@@ -344,6 +356,155 @@ public sealed class ProfileManagerTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task ApplyProfileAsync_EnlazaElUltimoRespaldoEnLaBitacora()
+    {
+        var profile = new Profile
+        {
+            Id = 7,
+            Name = "Mi perfil",
+            Type = ProfileType.Personalizado
+        };
+
+        var profiles = new Mock<IProfileRepository>();
+        profiles
+            .Setup(repository => repository.GetByIdAsync(7, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+
+        var profileSettings = new Mock<IProfileSettingRepository>();
+        profileSettings
+            .Setup(repository => repository.GetByProfileIdAsync(7, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ProfileSetting>
+            {
+                new() { Module = ProfileModule.Telemetria, TargetKey = "telemetry-allow", Action = ProfileAction.Deshabilitar },
+                new() { Module = ProfileModule.Servicios, TargetKey = "DiagTrack", Action = ProfileAction.Deshabilitar }
+            });
+
+        var telemetry = new Mock<ITelemetryManager>();
+        telemetry
+            .Setup(manager => manager.ApplyDisabledAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
+                true,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TelemetryOperationResult(
+                true, 1, 0, @"C:\backups\telemetria.json", Array.Empty<string>(), "Telemetría aplicada.")
+            {
+                BackupId = 11
+            });
+
+        var services = new Mock<IServiceManager>();
+        services
+            .Setup(manager => manager.ApplyDisabledAsync(
+                It.IsAny<IReadOnlyCollection<string>>(),
+                true,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ServiceOperationResult(
+                true, 1, 0, @"C:\backups\servicios.json", Array.Empty<string>(), "Servicios aplicados.")
+            {
+                BackupId = 22
+            });
+
+        var logs = new Mock<ILogService>();
+        logs
+            .Setup(service => service.LogAsync(
+                It.IsAny<LogModule>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<ActionResult>(),
+                It.IsAny<string?>(),
+                It.IsAny<int?>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var manager = CreateManager(
+            profiles: profiles,
+            profileSettings: profileSettings,
+            telemetry: telemetry,
+            services: services,
+            logs: logs);
+
+        var result = await manager.ApplyProfileAsync(7);
+
+        Assert.True(result.Success);
+        logs.Verify(
+            service => service.LogAsync(
+                LogModule.Perfiles,
+                "Aplicar perfil Mi perfil",
+                "Mi perfil",
+                ActionResult.Exitoso,
+                It.Is<string?>(detail => detail != null
+                                         && detail.Contains("telemetria.json", StringComparison.Ordinal)
+                                         && detail.Contains("servicios.json", StringComparison.Ordinal)),
+                22,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task EnsureDefaultSettingsAsync_CompletaSoloLosPerfilesBaseSinAjustes()
+    {
+        var ofimatico = new Profile { Id = 1, Name = "Ofimatico", Type = ProfileType.Ofimatico };
+        var gamer = new Profile { Id = 2, Name = "Gamer", Type = ProfileType.Gamer };
+
+        var profiles = new Mock<IProfileRepository>();
+        profiles
+            .Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Profile> { ofimatico, gamer });
+
+        var profileSettings = new Mock<IProfileSettingRepository>();
+        profileSettings
+            .Setup(repository => repository.GetByProfileIdAsync(1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ProfileSetting>());
+        profileSettings
+            .Setup(repository => repository.GetByProfileIdAsync(2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ProfileSetting>
+            {
+                new() { ProfileId = 2, Module = ProfileModule.Memoria, TargetKey = "AutoReleaseEnabled", Action = ProfileAction.Valor, Value = "true" }
+            });
+        profileSettings
+            .Setup(repository => repository.AddAsync(It.IsAny<ProfileSetting>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        var manager = CreateManager(profiles: profiles, profileSettings: profileSettings);
+
+        await manager.EnsureDefaultSettingsAsync();
+
+        profileSettings.Verify(
+            repository => repository.AddAsync(
+                It.Is<ProfileSetting>(setting => setting.ProfileId == 1),
+                It.IsAny<CancellationToken>()),
+            Times.AtLeastOnce);
+
+        profileSettings.Verify(
+            repository => repository.AddAsync(
+                It.Is<ProfileSetting>(setting => setting.ProfileId == 2),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task GetAllProfilesAsync_NoCreaAjustesPorDefecto()
+    {
+        var profiles = new Mock<IProfileRepository>();
+        profiles
+            .Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Profile>
+            {
+                new() { Id = 1, Name = "Ofimatico", Type = ProfileType.Ofimatico, IsDefault = true }
+            });
+
+        var profileSettings = new Mock<IProfileSettingRepository>();
+        var manager = CreateManager(profiles: profiles, profileSettings: profileSettings);
+
+        await manager.GetAllProfilesAsync();
+
+        profileSettings.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<ProfileSetting>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private static ProfileManager CreateManager(

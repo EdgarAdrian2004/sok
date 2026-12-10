@@ -38,6 +38,7 @@ public sealed class MemoryManagerTests
                 120,
                 100,
                 20,
+                0,
                 512L * 1024 * 1024,
                 "Se liberó memoria."));
 
@@ -72,6 +73,7 @@ public sealed class MemoryManagerTests
                 50,
                 0,
                 50,
+                0,
                 0,
                 "No se pudo liberar memoria."));
 
@@ -255,6 +257,7 @@ public sealed class MemoryManagerTests
                 80,
                 20,
                 0,
+                0,
                 "Liberación automática ejecutada."));
 
         var logs = new Mock<ILogService>();
@@ -285,7 +288,7 @@ public sealed class MemoryManagerTests
         var release = new Mock<IMemoryReleaseService>();
         release
             .Setup(r => r.ReleaseAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new MemoryReleaseResult(true, 10, 10, 0, 0, "ok"));
+            .ReturnsAsync(new MemoryReleaseResult(true, 10, 10, 0, 0, 0, "ok"));
 
         var time = new FakeTimeProvider();
         var manager = CreateManager(release: release, timeProvider: time);
@@ -343,7 +346,7 @@ public sealed class MemoryManagerTests
             release = new Mock<IMemoryReleaseService>();
             release
                 .Setup(r => r.ReleaseAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new MemoryReleaseResult(true, 0, 0, 0, 0, "Sin procesos."));
+                .ReturnsAsync(new MemoryReleaseResult(true, 0, 0, 0, 0, 0, "Sin procesos."));
         }
 
         settings ??= CreateSettingsMock(new Dictionary<string, string>());

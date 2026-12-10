@@ -10,10 +10,16 @@ namespace SOK.Application.Abstractions;
 public interface IProfileManager
 {
     /// <summary>
-    /// Devuelve todos los perfiles. Los perfiles base sin ajustes se
-    /// completan a partir de los catálogos de telemetría y servicios.
+    /// Devuelve todos los perfiles. Los perfiles base deben haberse
+    /// completado antes con <see cref="EnsureDefaultSettingsAsync"/>.
     /// </summary>
     Task<IReadOnlyList<Profile>> GetAllProfilesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Crea los ajustes por defecto de los perfiles base que aún no los
+    /// tengan. Se llama una vez en el arranque, no desde las consultas.
+    /// </summary>
+    Task EnsureDefaultSettingsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Devuelve el perfil activo según <c>Settings.ActiveProfileId</c>.</summary>
     Task<Profile?> GetActiveProfileAsync(CancellationToken cancellationToken = default);

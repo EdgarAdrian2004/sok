@@ -3,17 +3,24 @@ using System.Runtime.Versioning;
 using System.Text.Json;
 using SOK.Application.Abstractions;
 using SOK.Application.Common;
+using SOK.Application.DTOs;
 
 namespace SOK.Infrastructure.Windows;
 
 /// <summary>
 /// Exporta claves del registro de Windows con reg.exe y genera un
-/// manifiesto con el hash SHA-256 de cada archivo .reg.
+/// manifiesto con el hash SHA-256 de cada archivo .reg. El respaldo completo
+/// es estricto: si una clave existente no se puede exportar, se aborta la
+/// operacion para no dejar el sistema sin un respaldo util.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class RegistryBackupService : IRegistryBackupService
 {
-    private static readonly string[] RegistryKeys =
+    /// <summary>
+    /// Claves del registro que conforman el respaldo completo. Se exponen como
+    /// internas para que la restauracion pueda reconocerlas.
+    /// </summary>
+    internal static readonly string[] RegistryKeys =
     {
         @"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
         @"HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
@@ -27,6 +34,8 @@ public sealed class RegistryBackupService : IRegistryBackupService
         WriteIndented = true
     };
 
+    private static readonly TimeSpan ExportTimeout = TimeSpan.FromSeconds(30);
+
     public async Task<string> CreateBackupAsync(string destinationDirectory, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
@@ -34,33 +43,60 @@ public sealed class RegistryBackupService : IRegistryBackupService
         var registryDirectory = Path.Combine(destinationDirectory, "registry");
         Directory.CreateDirectory(registryDirectory);
 
-        var entries = new List<RegistryBackupEntry>();
+        var entries = new List<RegistryBackupEntryDto>();
 
         foreach (var key in RegistryKeys)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            var keyExisted = RegistryPathHelper.KeyExists(key);
+            var valueNames = keyExisted
+                ? RegistryPathHelper.GetValueNames(key)
+                : Array.Empty<string>();
+
+            if (!keyExisted)
+            {
+                entries.Add(new RegistryBackupEntryDto
+                {
+                    Key = key,
+                    FileName = null,
+                    HashSha256 = null,
+                    Error = null,
+                    KeyExisted = false,
+                    ValueNames = Array.Empty<string>()
+                });
+                continue;
+            }
+
             var fileName = SanitizeFileName(key) + ".reg";
             var filePath = Path.Combine(registryDirectory, fileName);
             var (success, error) = await ExportKeyAsync(key, filePath, cancellationToken).ConfigureAwait(false);
 
-            string? hash = null;
-            if (success && File.Exists(filePath))
+            if (!success)
             {
-                hash = await Sha256Helper.ComputeFileHashAsync(filePath, cancellationToken).ConfigureAwait(false);
+                throw new InvalidOperationException(
+                    $"No se pudo respaldar la clave '{key}': {error}");
             }
 
-            entries.Add(new RegistryBackupEntry(
-                key,
-                success ? fileName : null,
-                hash,
-                error));
+            var hash = await Sha256Helper
+                .ComputeFileHashAsync(filePath, cancellationToken)
+                .ConfigureAwait(false);
+
+            entries.Add(new RegistryBackupEntryDto
+            {
+                Key = key,
+                FileName = fileName,
+                HashSha256 = hash,
+                Error = null,
+                KeyExisted = true,
+                ValueNames = valueNames
+            });
         }
 
-        if (entries.All(entry => entry.HashSha256 is null))
+        if (entries.All(entry => !entry.KeyExisted))
         {
             throw new InvalidOperationException(
-                "No se pudo exportar ninguna clave del registro. Ejecute SOK con permisos de administrador.");
+                "Ninguna de las claves del registro existe en este equipo; no se genero el respaldo.");
         }
 
         var manifestPath = Path.Combine(registryDirectory, "registry-manifest.json");
@@ -81,7 +117,7 @@ public sealed class RegistryBackupService : IRegistryBackupService
         var registryDirectory = Path.Combine(destinationDirectory, "registry");
         Directory.CreateDirectory(registryDirectory);
 
-        var entries = new List<RegistryBackupEntry>();
+        var entries = new List<RegistryBackupEntryDto>();
 
         foreach (var key in registryKeys.Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -89,14 +125,19 @@ public sealed class RegistryBackupService : IRegistryBackupService
 
             if (!RegistryPathHelper.KeyExists(key))
             {
-                entries.Add(new RegistryBackupEntry(
-                    key,
-                    null,
-                    null,
-                    "La clave no existe en este equipo; no requiere respaldo."));
+                entries.Add(new RegistryBackupEntryDto
+                {
+                    Key = key,
+                    FileName = null,
+                    HashSha256 = null,
+                    Error = "La clave no existe en este equipo; no requiere respaldo.",
+                    KeyExisted = false,
+                    ValueNames = Array.Empty<string>()
+                });
                 continue;
             }
 
+            var valueNames = RegistryPathHelper.GetValueNames(key);
             var fileName = SanitizeFileName(key) + ".reg";
             var filePath = Path.Combine(registryDirectory, fileName);
             var (success, error) = await ExportKeyAsync(key, filePath, cancellationToken).ConfigureAwait(false);
@@ -113,7 +154,15 @@ public sealed class RegistryBackupService : IRegistryBackupService
                 .ComputeFileHashAsync(filePath, cancellationToken)
                 .ConfigureAwait(false);
 
-            entries.Add(new RegistryBackupEntry(key, fileName, hash, null));
+            entries.Add(new RegistryBackupEntryDto
+            {
+                Key = key,
+                FileName = fileName,
+                HashSha256 = hash,
+                Error = null,
+                KeyExisted = true,
+                ValueNames = valueNames
+            });
         }
 
         var manifestPath = Path.Combine(registryDirectory, "registry-manifest.json");
@@ -150,16 +199,52 @@ public sealed class RegistryBackupService : IRegistryBackupService
                 return (false, "No se pudo iniciar reg.exe.");
             }
 
-            var error = await process.StandardError.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(ExportTimeout);
+
+            // Se leen ambos flujos en paralelo para evitar interbloqueos con
+            // reg.exe cuando la salida supera el búfer del sistema operativo.
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                TryKill(process);
+                return (false, $"reg.exe excedio el tiempo de espera de {ExportTimeout.TotalSeconds:0} s.");
+            }
+
+            var error = await stderrTask.ConfigureAwait(false);
 
             return process.ExitCode == 0
                 ? (true, null)
                 : (false, string.IsNullOrWhiteSpace(error) ? $"reg.exe terminó con código {process.ExitCode}." : error.Trim());
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return (false, ex.Message);
+        }
+    }
+
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch
+        {
+            // Si no se puede detener, se deja que el sistema lo finalice.
         }
     }
 
@@ -169,10 +254,4 @@ public sealed class RegistryBackupService : IRegistryBackupService
         var chars = key.Select(c => invalidChars.Contains(c) || c == '\\' ? '_' : c).ToArray();
         return new string(chars);
     }
-
-    private sealed record RegistryBackupEntry(
-        string Key,
-        string? FileName,
-        string? HashSha256,
-        string? Error);
 }

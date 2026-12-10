@@ -15,6 +15,15 @@ public interface IProfileRepository
 
     Task<int> AddAsync(Profile profile, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Inserta el perfil y todos sus ajustes en una sola transacción. Si un
+    /// ajuste falla, no queda ningún registro parcial.
+    /// </summary>
+    Task<int> AddWithSettingsAsync(
+        Profile profile,
+        IReadOnlyList<ProfileSetting> settings,
+        CancellationToken cancellationToken = default);
+
     Task UpdateAsync(Profile profile, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);

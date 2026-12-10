@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using SOK.Application.Abstractions;
 using SOK.Application.Common;
 using SOK.Application.DTOs;
@@ -15,6 +16,11 @@ namespace SOK.Application.Services;
 /// </summary>
 public sealed class ServiceManager : IServiceManager
 {
+    private static readonly JsonSerializerOptions ServiceJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IServiceControlService _serviceControl;
     private readonly IServicesBackupService _backupService;
     private readonly IBackupRepository _backupRepository;
@@ -110,6 +116,22 @@ public sealed class ServiceManager : IServiceManager
             $"Servicios: {entry.DisplayName}",
             cancellationToken).ConfigureAwait(false);
 
+        var targetMode = disabled ? ServiceStartMode.Deshabilitado : entry.DefaultStartMode;
+        var modeSource = "catálogo";
+
+        if (!disabled)
+        {
+            var prior = await ResolvePriorModesAsync(
+                new[] { entry.Id },
+                cancellationToken).ConfigureAwait(false);
+
+            if (prior.TryGetValue(entry.Id, out var previous))
+            {
+                targetMode = previous.Mode;
+                modeSource = previous.Source;
+            }
+        }
+
         try
         {
             var stopped = true;
@@ -126,7 +148,7 @@ public sealed class ServiceManager : IServiceManager
             else
             {
                 await _serviceControl
-                    .SetStartModeAsync(entry.Id, entry.DefaultStartMode, cancellationToken)
+                    .SetStartModeAsync(entry.Id, targetMode, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -134,15 +156,17 @@ public sealed class ServiceManager : IServiceManager
                 .GetAsync(entry.Id, cancellationToken)
                 .ConfigureAwait(false);
 
-            var applied = after is not null &&
-                          (disabled
-                              ? after.StartMode == ServiceStartMode.Deshabilitado
-                              : after.StartMode == entry.DefaultStartMode);
+            var applied = after is not null && after.StartMode == targetMode;
 
             var action = disabled ? "Deshabilitar servicio" : "Habilitar servicio";
             var detail = applied
                 ? BuildDetail(entry, after!, stopped)
                 : $"Estado resultante: {after?.StartMode.ToString() ?? "desconocido"}.";
+
+            if (applied && !disabled)
+            {
+                detail += $" Tipo de inicio recuperado del {modeSource}.";
+            }
 
             await _logService.LogAsync(
                 LogModule.Servicios,
@@ -160,7 +184,8 @@ public sealed class ServiceManager : IServiceManager
                     1,
                     backup.FilePath,
                     new[] { $"{entry.DisplayName}: el tipo de inicio no se aplicó." },
-                    $"No se pudo verificar el cambio en «{entry.DisplayName}».");
+                    $"No se pudo verificar el cambio en «{entry.DisplayName}».",
+                    backup.Id);
             }
 
             var message = disabled
@@ -177,7 +202,8 @@ public sealed class ServiceManager : IServiceManager
                 0,
                 backup.FilePath,
                 Array.Empty<string>(),
-                message);
+                message,
+                backup.Id);
         }
         catch (Exception ex)
         {
@@ -195,7 +221,8 @@ public sealed class ServiceManager : IServiceManager
                 1,
                 backup.FilePath,
                 new[] { $"{entry.DisplayName}: {ex.Message}" },
-                $"No se pudo cambiar «{entry.DisplayName}»: {ex.Message}");
+                $"No se pudo cambiar «{entry.DisplayName}»: {ex.Message}",
+                backup.Id);
         }
     }
 
@@ -281,7 +308,8 @@ public sealed class ServiceManager : IServiceManager
             failures,
             success
                 ? $"Perfil {ProfileName(profile)} aplicado: {applied} servicios deshabilitados."
-                : $"Perfil {ProfileName(profile)} aplicado parcialmente: {applied} correctos y {failures.Count} con error.");
+                : $"Perfil {ProfileName(profile)} aplicado parcialmente: {applied} correctos y {failures.Count} con error.",
+            backup.Id);
     }
 
     private static string ProfileName(ServiceProfile profile) =>
@@ -349,6 +377,10 @@ public sealed class ServiceManager : IServiceManager
             disabled ? "Ajustes de servicios del perfil" : "Habilitación de servicios del perfil",
             cancellationToken).ConfigureAwait(false);
 
+        var priorModes = await ResolvePriorModesAsync(
+            pending.Select(entry => entry.Id).ToList(),
+            cancellationToken).ConfigureAwait(false);
+
         var applied = 0;
 
         foreach (var entry in pending)
@@ -357,6 +389,8 @@ public sealed class ServiceManager : IServiceManager
 
             try
             {
+                var expected = disabled ? ServiceStartMode.Deshabilitado : entry.DefaultStartMode;
+
                 if (disabled)
                 {
                     await _serviceControl
@@ -369,8 +403,13 @@ public sealed class ServiceManager : IServiceManager
                 }
                 else
                 {
+                    if (priorModes.TryGetValue(entry.Id, out var previous))
+                    {
+                        expected = previous.Mode;
+                    }
+
                     await _serviceControl
-                        .SetStartModeAsync(entry.Id, entry.DefaultStartMode, cancellationToken)
+                        .SetStartModeAsync(entry.Id, expected, cancellationToken)
                         .ConfigureAwait(false);
                 }
 
@@ -378,7 +417,6 @@ public sealed class ServiceManager : IServiceManager
                     .GetAsync(entry.Id, cancellationToken)
                     .ConfigureAwait(false);
 
-                var expected = disabled ? ServiceStartMode.Deshabilitado : entry.DefaultStartMode;
                 if (after?.StartMode == expected)
                 {
                     applied++;
@@ -420,7 +458,8 @@ public sealed class ServiceManager : IServiceManager
             failures,
             success
                 ? $"{action}: {applied} servicios actualizados."
-                : $"{action}: {applied} correctos y {failures.Count} con error.");
+                : $"{action}: {applied} correctos y {failures.Count} con error.",
+            backup.Id);
     }
 
     private static string BuildDetail(ServiceEntry entry, ServiceSnapshot after, bool stopped)
@@ -429,6 +468,79 @@ public sealed class ServiceManager : IServiceManager
         var stopNote = stopped ? string.Empty : " (no se pudo detener)";
         return $"{entry.DisplayName}: tipo de inicio {after.StartMode}; estado {state}{stopNote}.";
     }
+
+    /// <summary>
+    /// Recupera el tipo de inicio previo de los servicios indicados a partir
+    /// del respaldo de servicios mas reciente. Si no hay un respaldo legible,
+    /// el diccionario queda vacio y se usan los valores del catalogo.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, PriorMode>> ResolvePriorModesAsync(
+        IReadOnlyCollection<string> serviceNames,
+        CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, PriorMode>(StringComparer.OrdinalIgnoreCase);
+
+        if (serviceNames.Count == 0)
+        {
+            return result;
+        }
+
+        var wanted = new HashSet<string>(serviceNames, StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            var backups = await _backupRepository
+                .GetAllAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            var latest = backups?
+                .Where(backup => backup.BackupType == BackupType.Servicios
+                                 && !string.IsNullOrWhiteSpace(backup.FilePath)
+                                 && File.Exists(backup.FilePath))
+                .OrderByDescending(backup => backup.CreatedAt)
+                .FirstOrDefault();
+
+            if (latest is null)
+            {
+                return result;
+            }
+
+            var json = await File
+                .ReadAllTextAsync(latest.FilePath, cancellationToken)
+                .ConfigureAwait(false);
+
+            var entries = JsonSerializer.Deserialize<List<ServiceBackupEntryDto>>(json, ServiceJsonOptions);
+
+            if (entries is null)
+            {
+                return result;
+            }
+
+            foreach (var entry in entries)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Name) || !wanted.Contains(entry.Name))
+                {
+                    continue;
+                }
+
+                var mode = ServiceStartModeParser.Parse(entry.StartMode);
+                if (mode == ServiceStartMode.Desconocido)
+                {
+                    continue;
+                }
+
+                result[entry.Name] = new PriorMode(mode, $"respaldo #{latest.Id}");
+            }
+        }
+        catch
+        {
+            // Sin un respaldo legible, se usan los valores del catalogo.
+        }
+
+        return result;
+    }
+
+    private readonly record struct PriorMode(ServiceStartMode Mode, string Source);
 
     private async Task<Backup> CreateBackupAsync(
         IReadOnlyCollection<string> serviceNames,

@@ -55,6 +55,49 @@ public sealed class SokDbContextTests : IDisposable
         Assert.Contains(all, profile => profile.Name == "Gamer");
     }
 
+    [Fact]
+    public async Task InitializeAsync_ActivaBusyTimeoutYVersionDeEsquema()
+    {
+        var context = new SokDbContext(_databasePath);
+        await context.InitializeAsync();
+
+        await using var connection = context.CreateConnection();
+        await using var command = connection.CreateCommand();
+
+        command.CommandText = "PRAGMA busy_timeout;";
+        Assert.Equal(5000, Convert.ToInt32(await command.ExecuteScalarAsync()));
+
+        command.CommandText = "PRAGMA user_version;";
+        Assert.Equal(SokDbContext.SchemaVersion, Convert.ToInt32(await command.ExecuteScalarAsync()));
+    }
+
+    [Fact]
+    public async Task AddWithSettingsAsync_FallaUnAjuste_NoDejaPerfilParcial()
+    {
+        var context = new SokDbContext(_databasePath);
+        await context.InitializeAsync();
+
+        var profiles = new ProfileRepository(context);
+        var name = "Transaccional " + Guid.NewGuid().ToString("N");
+
+        var profile = new Profile
+        {
+            Name = name,
+            Type = ProfileType.Personalizado
+        };
+
+        var settings = new List<ProfileSetting>
+        {
+            new() { Module = ProfileModule.Telemetria, TargetKey = "telemetry-allow", Action = ProfileAction.Deshabilitar },
+            new() { Module = ProfileModule.Telemetria, TargetKey = "telemetry-allow", Action = ProfileAction.Habilitar }
+        };
+
+        await Assert.ThrowsAsync<SqliteException>(
+            () => profiles.AddWithSettingsAsync(profile, settings));
+
+        Assert.Null(await profiles.GetByNameAsync(name));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -123,6 +123,7 @@ public partial class BackupsViewModel : ObservableObject
             "Restaurar sistema",
             $"Se restaurará el respaldo «{item.Name}» del {item.DateText}.\n\n" +
             "SOK devolverá las claves de registro y los servicios a su estado anterior. " +
+            "Antes de aplicar los cambios se creará un respaldo del estado actual (regla de oro). " +
             "Los cambios de telemetría pueden requerir reiniciar Windows para surtir efecto.\n\n" +
             "¿Desea continuar?");
 
@@ -151,7 +152,10 @@ public partial class BackupsViewModel : ObservableObject
                     "Restauración completada",
                     $"{result.Message}\n\n" +
                     $"Claves de registro restauradas: {result.RegistryKeysRestored}\n" +
-                    $"Servicios restaurados: {result.ServicesRestored}\n\n" +
+                    $"Valores podados: {result.PrunedValues}\n" +
+                    $"Claves eliminadas: {result.DeletedKeys}\n" +
+                    $"Servicios restaurados: {result.ServicesRestored}\n" +
+                    $"Estados de servicio restaurados: {result.ServiceStatesRestored}\n\n" +
                     "Si modificó telemetrías que requieren reinicio, reinicie Windows para completar el cambio.");
             }
             else

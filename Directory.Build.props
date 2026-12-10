@@ -1,0 +1,27 @@
+<Project>
+
+  <!--
+    SOK - Propiedades comunes de compilacion.
+    Se heredan en todos los proyectos de la solucion; cada .csproj solo
+    declara lo que es especifico (TargetFramework, UseWPF, paquetes, etc.).
+  -->
+
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+
+    <!-- SOK es una aplicacion de escritorio x64: fija la vista de registro
+         de 64 bits y evita el redireccionamiento WOW64. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+
+    <AnalysisLevel>latest-minimum</AnalysisLevel>
+
+    <!-- En CI, los commits son reproducibles y los avisos se tratan igual
+         que en la compilacion local. -->
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>

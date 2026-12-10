@@ -292,5 +292,9 @@ public partial class MemoryViewModel : ObservableObject, IDisposable
             : $"{megabytes:0} MB";
     }
 
-    public void Dispose() => _timer?.Stop();
+    public void Dispose()
+    {
+        _timer?.Stop();
+        GC.SuppressFinalize(this);
+    }
 }

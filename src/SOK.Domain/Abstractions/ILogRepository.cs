@@ -13,4 +13,10 @@ public interface ILogRepository
     Task<IReadOnlyList<LogEntry>> GetRecentAsync(int limit = 100, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<LogEntry>> GetByModuleAsync(LogModule module, int limit = 100, CancellationToken cancellationToken = default);
+
+    /// <summary>Devuelve las entradas posteriores al instante indicado.</summary>
+    Task<IReadOnlyList<LogEntry>> GetSinceAsync(DateTime since, CancellationToken cancellationToken = default);
+
+    /// <summary>Elimina las entradas anteriores al instante indicado.</summary>
+    Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 }

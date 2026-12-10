@@ -107,13 +107,15 @@ public sealed class TelemetryManager : ITelemetryManager
                     Array.Empty<string>(),
                     disabled
                         ? $"«{item.DisplayName}» se deshabilitó correctamente."
-                        : $"«{item.DisplayName}» se habilitó correctamente.")
+                        : $"«{item.DisplayName}» se habilitó correctamente.",
+                    backup.Id)
                 : TelemetryOperationResult.Completed(
                     0,
                     1,
                     backup.FilePath,
                     new[] { $"{item.DisplayName}: el valor no se aplicó (estado {resultStatus})." },
-                    $"No se pudo verificar el cambio en «{item.DisplayName}».");
+                    $"No se pudo verificar el cambio en «{item.DisplayName}».",
+                    backup.Id);
         }
         catch (Exception ex)
         {
@@ -131,7 +133,8 @@ public sealed class TelemetryManager : ITelemetryManager
                 1,
                 backup.FilePath,
                 new[] { $"{item.DisplayName}: {ex.Message}" },
-                $"No se pudo cambiar «{item.DisplayName}»: {ex.Message}");
+                $"No se pudo cambiar «{item.DisplayName}»: {ex.Message}",
+                backup.Id);
         }
     }
 
@@ -217,7 +220,8 @@ public sealed class TelemetryManager : ITelemetryManager
             result.FailedCount + failures.Count,
             result.BackupFilePath,
             merged,
-            result.Message + " " + string.Join(" ", failures));
+            result.Message + " " + string.Join(" ", failures),
+            result.BackupId);
     }
 
     private async Task<TelemetryOperationResult> ApplyPendingAsync(
@@ -295,7 +299,8 @@ public sealed class TelemetryManager : ITelemetryManager
             failures,
             success
                 ? $"{action}: {applied} claves actualizadas."
-                : $"{action}: {applied} correctas y {failures.Count} con error.");
+                : $"{action}: {applied} correctas y {failures.Count} con error.",
+            backup.Id);
     }
 
     private async Task<TelemetryStatus> GetStatusAsync(

@@ -42,7 +42,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
 
         var (hive, subPath) = RegistryPathHelper.Parse(registryPath);
 
-        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         using var key = baseKey.OpenSubKey(subPath, writable: false);
         if (key is null)
         {
@@ -63,7 +63,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
                 TelemetryValueKind.Dword,
                 Convert.ToInt32(rawValue, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
             RegistryValueKind.QWord => new TelemetryValue(
-                TelemetryValueKind.Dword,
+                TelemetryValueKind.Qword,
                 Convert.ToInt64(rawValue, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
             _ => new TelemetryValue(TelemetryValueKind.String, rawValue.ToString() ?? string.Empty)
         };
@@ -80,7 +80,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
 
         var (hive, subPath) = RegistryPathHelper.Parse(registryPath);
 
-        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         using var key = baseKey.CreateSubKey(subPath, writable: true)
             ?? throw new InvalidOperationException($"No se pudo abrir la clave '{registryPath}' para escritura.");
 
@@ -89,6 +89,11 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
             case TelemetryValueKind.Dword:
                 var number = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
                 key.SetValue(valueName, number, RegistryValueKind.DWord);
+                break;
+
+            case TelemetryValueKind.Qword:
+                var longNumber = long.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+                key.SetValue(valueName, longNumber, RegistryValueKind.QWord);
                 break;
 
             default:

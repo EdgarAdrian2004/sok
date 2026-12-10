@@ -198,6 +198,65 @@ public sealed class ServiceManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task SetDisabledAsync_Habilitar_UsaElModoDeInicioDelRespaldoMasReciente()
+    {
+        var state = CreateState();
+        state["DiagTrack"] = state["DiagTrack"] with { StartMode = ServiceStartMode.Deshabilitado };
+
+        var control = CreateControlMock(state);
+
+        Directory.CreateDirectory(_tempRoot);
+        var backupPath = Path.Combine(_tempRoot, "servicios-previos.json");
+        await File.WriteAllTextAsync(backupPath, """
+            [
+              { "Name": "DiagTrack", "DisplayName": "Telemetría", "StartMode": "Manual", "State": "Stopped" }
+            ]
+            """);
+
+        var repository = new Mock<IBackupRepository>();
+        repository
+            .Setup(r => r.AddAsync(It.IsAny<Backup>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(7);
+        repository
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Backup>
+            {
+                new()
+                {
+                    Id = 3,
+                    Name = "Respaldo de servicios",
+                    BackupType = BackupType.Servicios,
+                    FilePath = backupPath,
+                    CreatedAt = DateTime.Now.AddMinutes(-5)
+                }
+            });
+
+        var logs = new Mock<ILogService>();
+        var manager = CreateManager(control, CreateBackupServiceMock(), repository, logs);
+
+        var result = await manager.SetDisabledAsync("DiagTrack", disabled: false);
+
+        Assert.True(result.Success);
+        control.Verify(
+            c => c.SetStartModeAsync(
+                "DiagTrack",
+                ServiceStartMode.Manual,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        logs.Verify(
+            l => l.LogAsync(
+                LogModule.Servicios,
+                "Habilitar servicio",
+                "DiagTrack",
+                ActionResult.Exitoso,
+                It.Is<string>(detail => detail.Contains("respaldo #3")),
+                7,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task SetDisabledAsync_ServicioInexistente_NoCreaRespaldo()
     {
         var state = CreateState();
@@ -357,7 +416,7 @@ public sealed class ServiceManagerTests : IDisposable
             Times.Once);
     }
 
-    private Dictionary<string, ServiceSnapshot> CreateState()
+    private static Dictionary<string, ServiceSnapshot> CreateState()
     {
         var state = new Dictionary<string, ServiceSnapshot>(StringComparer.OrdinalIgnoreCase);
 

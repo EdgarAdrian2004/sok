@@ -9,4 +9,10 @@ namespace SOK.Application.Abstractions;
 public interface IBackupManager
 {
     Task<Backup> CreateFullBackupAsync(string? description = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Elimina los metadatos y la carpeta del respaldo. Solo borra archivos
+    /// que estén dentro del directorio de respaldos de SOK.
+    /// </summary>
+    Task DeleteBackupAsync(int backupId, CancellationToken cancellationToken = default);
 }

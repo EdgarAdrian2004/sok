@@ -56,6 +56,7 @@ public sealed class MemoryIntegrationTests
         Assert.True(result.ProcessesTried > 0);
         Assert.InRange(result.ProcessesSucceeded, 0, result.ProcessesTried);
         Assert.InRange(result.ProcessesFailed, 0, result.ProcessesTried);
+        Assert.True(result.ProcessesSkipped >= 1);
         Assert.True(result.FreedBytesEstimate >= 0);
         Assert.False(string.IsNullOrWhiteSpace(result.Message));
     }

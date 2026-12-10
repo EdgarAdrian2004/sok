@@ -15,8 +15,10 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly ISystemInfoProvider _systemInfoProvider;
     private readonly IBackupManager _backupManager;
     private readonly ILogService _logService;
-    private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer? _timer;
     private bool _isRefreshing;
+    private bool _isActive;
+    private bool _hasCpuReading;
 
     [ObservableProperty]
     private double cpuUsage;
@@ -64,19 +66,57 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         ISystemInfoProvider systemInfoProvider,
         IBackupManager backupManager,
         ILogService logService)
+        : this(systemInfoProvider, backupManager, logService, useDispatcherTimer: true)
+    {
+    }
+
+    internal DashboardViewModel(
+        ISystemInfoProvider systemInfoProvider,
+        IBackupManager backupManager,
+        ILogService logService,
+        bool useDispatcherTimer)
     {
         _systemInfoProvider = systemInfoProvider ?? throw new ArgumentNullException(nameof(systemInfoProvider));
         _backupManager = backupManager ?? throw new ArgumentNullException(nameof(backupManager));
         _logService = logService ?? throw new ArgumentNullException(nameof(logService));
 
-        _timer = new DispatcherTimer
+        if (useDispatcherTimer)
         {
-            Interval = TimeSpan.FromSeconds(3)
-        };
-        _timer.Tick += async (_, _) => await RefreshAsync(isManual: false);
-        _timer.Start();
+            _timer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(3)
+            };
+            _timer.Tick += async (_, _) => await RefreshAsync(isManual: false);
+        }
+    }
 
+    /// <summary>Indica si el panel está activo y refrescándose.</summary>
+    internal bool IsActive => _isActive;
+
+    /// <summary>Indica si el temporizador está habilitado; se usa en las pruebas.</summary>
+    internal bool IsTimerRunning => _timer?.IsEnabled == true;
+
+    /// <summary>
+    /// Activa el refresco periódico. Es idempotente: llamarlo dos veces no
+    /// crea ni arranca un segundo temporizador.
+    /// </summary>
+    public void Start()
+    {
+        if (_isActive)
+        {
+            return;
+        }
+
+        _isActive = true;
+        _timer?.Start();
         _ = RefreshAsync(isManual: false);
+    }
+
+    /// <summary>Detiene el refresco periódico al salir de la vista.</summary>
+    public void Stop()
+    {
+        _isActive = false;
+        _timer?.Stop();
     }
 
     [RelayCommand]
@@ -113,7 +153,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     private async Task RefreshAsync(bool isManual)
     {
-        if (_isRefreshing)
+        if (_isRefreshing || (!isManual && !_isActive))
         {
             return;
         }
@@ -124,11 +164,21 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         {
             var snapshot = await _systemInfoProvider.GetSnapshotAsync();
 
-            CpuUsage = snapshot.CpuUsagePercent;
+            // La primera muestra de CPU solo establece la línea base; se
+            // conserva «—» hasta que exista una segunda muestra.
+            if (isManual || _hasCpuReading)
+            {
+                CpuUsage = snapshot.CpuUsagePercent;
+                CpuUsageText = $"{snapshot.CpuUsagePercent:0} %";
+            }
+            else
+            {
+                _hasCpuReading = true;
+            }
+
             RamUsagePercent = snapshot.RamUsagePercent;
             DiskUsagePercent = snapshot.DiskUsagePercent;
 
-            CpuUsageText = $"{snapshot.CpuUsagePercent:0} %";
             RamUsageText = $"{ToGb(snapshot.RamUsedBytes):0.0} / {ToGb(snapshot.RamTotalBytes):0.0} GB";
             DiskUsageText = $"{ToGb(snapshot.DiskFreeBytes):0.0} / {ToGb(snapshot.DiskTotalBytes):0.0}";
 
@@ -172,6 +222,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _timer.Stop();
+        Stop();
+        GC.SuppressFinalize(this);
     }
 }
