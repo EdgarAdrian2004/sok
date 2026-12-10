@@ -184,7 +184,8 @@ public sealed class ServiceManager : IServiceManager
                     1,
                     backup.FilePath,
                     new[] { $"{entry.DisplayName}: el tipo de inicio no se aplicó." },
-                    $"No se pudo verificar el cambio en «{entry.DisplayName}».");
+                    $"No se pudo verificar el cambio en «{entry.DisplayName}».",
+                    backup.Id);
             }
 
             var message = disabled
@@ -201,7 +202,8 @@ public sealed class ServiceManager : IServiceManager
                 0,
                 backup.FilePath,
                 Array.Empty<string>(),
-                message);
+                message,
+                backup.Id);
         }
         catch (Exception ex)
         {
@@ -219,7 +221,8 @@ public sealed class ServiceManager : IServiceManager
                 1,
                 backup.FilePath,
                 new[] { $"{entry.DisplayName}: {ex.Message}" },
-                $"No se pudo cambiar «{entry.DisplayName}»: {ex.Message}");
+                $"No se pudo cambiar «{entry.DisplayName}»: {ex.Message}",
+                backup.Id);
         }
     }
 
@@ -305,7 +308,8 @@ public sealed class ServiceManager : IServiceManager
             failures,
             success
                 ? $"Perfil {ProfileName(profile)} aplicado: {applied} servicios deshabilitados."
-                : $"Perfil {ProfileName(profile)} aplicado parcialmente: {applied} correctos y {failures.Count} con error.");
+                : $"Perfil {ProfileName(profile)} aplicado parcialmente: {applied} correctos y {failures.Count} con error.",
+            backup.Id);
     }
 
     private static string ProfileName(ServiceProfile profile) =>
@@ -454,7 +458,8 @@ public sealed class ServiceManager : IServiceManager
             failures,
             success
                 ? $"{action}: {applied} servicios actualizados."
-                : $"{action}: {applied} correctos y {failures.Count} con error.");
+                : $"{action}: {applied} correctos y {failures.Count} con error.",
+            backup.Id);
     }
 
     private static string BuildDetail(ServiceEntry entry, ServiceSnapshot after, bool stopped)

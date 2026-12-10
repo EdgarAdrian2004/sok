@@ -183,6 +183,7 @@ public sealed class ProfileManager : IProfileManager
 
         var failures = new List<string>();
         var backupPaths = new List<string>();
+        var backupIds = new List<int>();
         var telemetryApplied = 0;
         var telemetryFailed = 0;
         var servicesApplied = 0;
@@ -210,6 +211,7 @@ public sealed class ProfileManager : IProfileManager
                 telemetryFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
 
             if (enable.Count > 0)
@@ -222,6 +224,7 @@ public sealed class ProfileManager : IProfileManager
                 telemetryFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
         }
 
@@ -246,6 +249,7 @@ public sealed class ProfileManager : IProfileManager
                 servicesFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
 
             if (enable.Count > 0)
@@ -258,6 +262,7 @@ public sealed class ProfileManager : IProfileManager
                 servicesFailed += result.FailedCount;
                 failures.AddRange(result.Failures);
                 AddBackupPath(backupPaths, result.BackupFilePath);
+                AddBackupId(backupIds, result.BackupId);
             }
         }
 
@@ -290,10 +295,17 @@ public sealed class ProfileManager : IProfileManager
         var detail = $"Telemetría: {telemetryApplied} aplicadas y {telemetryFailed} con error; " +
                      $"servicios: {servicesApplied} aplicados y {servicesFailed} con error; " +
                      $"memoria: {(memoryApplied ? "configurada" : "sin cambios")}.";
+        if (backupPaths.Count > 0)
+        {
+            detail += " Respaldos: " + string.Join("; ", backupPaths);
+        }
+
         if (!success)
         {
             detail += " Fallos: " + string.Join("; ", failures);
         }
+
+        var lastBackupId = backupIds.Count > 0 ? backupIds[^1] : (int?)null;
 
         await _logService.LogAsync(
             LogModule.Perfiles,
@@ -301,7 +313,7 @@ public sealed class ProfileManager : IProfileManager
             profile.Name,
             success ? ActionResult.Exitoso : ActionResult.Fallido,
             detail,
-            null,
+            lastBackupId,
             cancellationToken).ConfigureAwait(false);
 
         return ProfileOperationResult.Completed(
@@ -616,6 +628,14 @@ public sealed class ProfileManager : IProfileManager
         if (!string.IsNullOrWhiteSpace(path) && !paths.Contains(path, StringComparer.OrdinalIgnoreCase))
         {
             paths.Add(path);
+        }
+    }
+
+    private static void AddBackupId(ICollection<int> ids, int? id)
+    {
+        if (id.HasValue && !ids.Contains(id.Value))
+        {
+            ids.Add(id.Value);
         }
     }
 }
