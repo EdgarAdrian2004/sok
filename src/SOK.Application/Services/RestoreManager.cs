@@ -431,6 +431,28 @@ public sealed class RestoreManager : IRestoreManager
                 }
 
                 restored++;
+
+                // Un servicio deshabilitado no puede quedar en ejecución; los
+                // demas recuperan el estado que tenian al respaldar.
+                if (mode != ServiceStartMode.Deshabilitado)
+                {
+                    var state = MapState(entry.State);
+                    if (state.HasValue)
+                    {
+                        var changed = state == ServiceState.EnEjecucion
+                            ? await _serviceControl.TryStartAsync(entry.Name, cancellationToken).ConfigureAwait(false)
+                            : await _serviceControl.TryStopAsync(entry.Name, cancellationToken).ConfigureAwait(false);
+
+                        if (changed)
+                        {
+                            statesRestored++;
+                        }
+                        else
+                        {
+                            warnings.Add($"{entry.Name}: no se pudo dejar en estado {state}.");
+                        }
+                    }
+                }
             }
             catch (OperationCanceledException)
             {
@@ -444,6 +466,14 @@ public sealed class RestoreManager : IRestoreManager
 
         return new ServiceRestoreOutcome(restored, statesRestored, failures, warnings);
     }
+
+    private static ServiceState? MapState(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "running" => ServiceState.EnEjecucion,
+            "stopped" => ServiceState.Detenido,
+            _ => null
+        };
 
     private async Task<RestoreResult> FailAsync(
         Backup? backup,

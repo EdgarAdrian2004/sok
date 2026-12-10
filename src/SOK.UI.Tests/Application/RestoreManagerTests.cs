@@ -549,6 +549,97 @@ public sealed class RestoreManagerTests
         }
     }
 
+    [Fact]
+    public async Task RestoreAsync_RestauraElEstadoDeEjecucionDeLosServicios()
+    {
+        var directory = CreateTempDirectory();
+
+        try
+        {
+            var servicesBackup = Path.Combine(directory, "services-backup.json");
+            var manifest = Path.Combine(directory, "backup-manifest.json");
+
+            await File.WriteAllTextAsync(servicesBackup, """
+                [
+                  { "Name": "DiagTrack", "DisplayName": "Telemetría", "StartMode": "Auto", "State": "Running" },
+                  { "Name": "Fax", "DisplayName": "Fax", "StartMode": "Manual", "State": "Stopped" },
+                  { "Name": "WSearch", "DisplayName": "Búsqueda", "StartMode": "Disabled", "State": "Running" }
+                ]
+                """);
+            await File.WriteAllTextAsync(manifest, JsonSerializer.Serialize(new
+            {
+                CreatedAt = DateTime.Now,
+                Description = "Estados",
+                Registry = (string?)null,
+                Services = servicesBackup
+            }));
+
+            var hash = await Sha256Helper.ComputeFileHashAsync(manifest);
+
+            var backups = new Mock<IBackupRepository>();
+            backups
+                .Setup(repository => repository.GetByIdAsync(12, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Backup
+                {
+                    Id = 12,
+                    Name = "Estados",
+                    BackupType = BackupType.Completo,
+                    FilePath = manifest,
+                    HashSha256 = hash
+                });
+
+            var serviceControl = new Mock<IServiceControlService>();
+            serviceControl
+                .Setup(service => service.SetStartModeAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<ServiceStartMode>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+            serviceControl
+                .Setup(service => service.GetAsync("DiagTrack", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ServiceSnapshot("DiagTrack", "Telemetría", ServiceStartMode.Automatico, ServiceState.Detenido));
+            serviceControl
+                .Setup(service => service.GetAsync("Fax", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ServiceSnapshot("Fax", "Fax", ServiceStartMode.Manual, ServiceState.Detenido));
+            serviceControl
+                .Setup(service => service.GetAsync("WSearch", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ServiceSnapshot("WSearch", "Búsqueda", ServiceStartMode.Deshabilitado, ServiceState.Detenido));
+            serviceControl
+                .Setup(service => service.TryStartAsync("DiagTrack", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+            serviceControl
+                .Setup(service => service.TryStopAsync("Fax", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            var manager = CreateManager(
+                backups: backups,
+                serviceControl: serviceControl);
+
+            var result = await manager.RestoreAsync(12);
+
+            Assert.True(result.Success);
+            Assert.Equal(3, result.ServicesRestored);
+            Assert.Equal(2, result.ServiceStatesRestored);
+
+            serviceControl.Verify(
+                service => service.TryStartAsync("DiagTrack", It.IsAny<CancellationToken>()),
+                Times.Once);
+            serviceControl.Verify(
+                service => service.TryStopAsync("Fax", It.IsAny<CancellationToken>()),
+                Times.Once);
+            serviceControl.Verify(
+                service => service.TryStartAsync("WSearch", It.IsAny<CancellationToken>()),
+                Times.Never);
+            serviceControl.Verify(
+                service => service.TryStopAsync("WSearch", It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static RestoreManager CreateManager(
         Mock<IBackupRepository>? backups = null,
         Mock<IRegistryRestoreService>? registry = null,
