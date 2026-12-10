@@ -63,11 +63,6 @@ public sealed class ProfileManager : IProfileManager
             .GetAllAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        foreach (var profile in profiles ?? Array.Empty<Profile>())
-        {
-            await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
-        }
-
         return profiles ?? Array.Empty<Profile>();
     }
 
@@ -86,7 +81,6 @@ public sealed class ProfileManager : IProfileManager
 
             if (profile is not null)
             {
-                await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
                 return profile;
             }
         }
@@ -158,8 +152,6 @@ public sealed class ProfileManager : IProfileManager
             .GetByIdAsync(profileId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new ArgumentException($"No existe el perfil con identificador {profileId}.", nameof(profileId));
-
-        await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
 
         var settings = await _profileSettingRepository
             .GetByProfileIdAsync(profile.Id, cancellationToken)
@@ -341,8 +333,6 @@ public sealed class ProfileManager : IProfileManager
             .ConfigureAwait(false)
             ?? throw new ArgumentException($"No existe el perfil con identificador {profileId}.", nameof(profileId));
 
-        await EnsureDefaultSettingsAsync(profile, cancellationToken).ConfigureAwait(false);
-
         var settings = await _profileSettingRepository
             .GetByProfileIdAsync(profile.Id, cancellationToken)
             .ConfigureAwait(false);
@@ -442,7 +432,24 @@ public sealed class ProfileManager : IProfileManager
         return profile;
     }
 
-    private async Task EnsureDefaultSettingsAsync(
+    /// <summary>
+    /// Completa los ajustes de los perfiles base que aún no los tengan. Se
+    /// invoca una sola vez en el arranque para que las consultas posteriores
+    /// no tengan efectos secundarios.
+    /// </summary>
+    public async Task EnsureDefaultSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        var profiles = await _profileRepository
+            .GetAllAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var profile in profiles ?? Array.Empty<Profile>())
+        {
+            await EnsureDefaultSettingsForProfileAsync(profile, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task EnsureDefaultSettingsForProfileAsync(
         Profile profile,
         CancellationToken cancellationToken)
     {
