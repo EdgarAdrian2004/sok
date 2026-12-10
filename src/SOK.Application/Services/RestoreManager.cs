@@ -10,9 +10,9 @@ namespace SOK.Application.Services;
 
 /// <summary>
 /// Orquesta la restauración de respaldos: verifica la integridad SHA-256
-/// del manifiesto, importa las claves de registro y devuelve los servicios
-/// a su tipo de inicio anterior. Cada restauración queda en la bitácora con
-/// el resultado <see cref="ActionResult.Revertido"/>.
+/// del manifiesto y de sus componentes, crea un respaldo previo (regla de
+/// oro), importa las claves de registro y devuelve los servicios a su tipo
+/// de inicio y estado anterior.
 /// </summary>
 public sealed class RestoreManager : IRestoreManager
 {
@@ -25,17 +25,20 @@ public sealed class RestoreManager : IRestoreManager
     private readonly IRegistryRestoreService _registryRestoreService;
     private readonly IServiceControlService _serviceControl;
     private readonly ILogService _logService;
+    private readonly IBackupManager _backupManager;
 
     public RestoreManager(
         IBackupRepository backupRepository,
         IRegistryRestoreService registryRestoreService,
         IServiceControlService serviceControl,
-        ILogService logService)
+        ILogService logService,
+        IBackupManager backupManager)
     {
         _backupRepository = backupRepository ?? throw new ArgumentNullException(nameof(backupRepository));
         _registryRestoreService = registryRestoreService ?? throw new ArgumentNullException(nameof(registryRestoreService));
         _serviceControl = serviceControl ?? throw new ArgumentNullException(nameof(serviceControl));
         _logService = logService ?? throw new ArgumentNullException(nameof(logService));
+        _backupManager = backupManager ?? throw new ArgumentNullException(nameof(backupManager));
     }
 
     public async Task<IReadOnlyList<BackupStatus>> GetBackupsAsync(
@@ -124,14 +127,14 @@ public sealed class RestoreManager : IRestoreManager
                 cancellationToken).ConfigureAwait(false);
         }
 
-        BackupManifest? manifest;
+        BackupManifestDto? manifest;
         try
         {
             var json = await File
                 .ReadAllTextAsync(backup.FilePath, cancellationToken)
                 .ConfigureAwait(false);
 
-            manifest = JsonSerializer.Deserialize<BackupManifest>(json, JsonOptions);
+            manifest = JsonSerializer.Deserialize<BackupManifestDto>(json, JsonOptions);
         }
         catch (Exception ex)
         {
@@ -149,9 +152,43 @@ public sealed class RestoreManager : IRestoreManager
                 cancellationToken).ConfigureAwait(false);
         }
 
+        var warnings = new List<string>();
+
+        var componentFailure = await VerifyComponentsAsync(backup, manifest, warnings, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (componentFailure is not null)
+        {
+            return await FailAsync(backup, componentFailure, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Regla de oro: restaurar tambien modifica el sistema, por lo que se
+        // genera un respaldo del estado actual antes de aplicar el antiguo.
+        Backup? preRestore;
+        try
+        {
+            preRestore = await _backupManager
+                .CreateFullBackupAsync($"Respaldo previo a restaurar «{backup.Name}»", cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return await FailAsync(
+                backup,
+                $"No se pudo crear el respaldo previo; la restauración se canceló: {ex.Message}",
+                cancellationToken).ConfigureAwait(false);
+        }
+
         var failures = new List<string>();
         var registryRestored = 0;
+        var prunedValues = 0;
+        var deletedKeys = 0;
         var servicesRestored = 0;
+        var serviceStatesRestored = 0;
 
         if (!string.IsNullOrWhiteSpace(manifest.Registry))
         {
@@ -162,7 +199,14 @@ public sealed class RestoreManager : IRestoreManager
                     .ConfigureAwait(false);
 
                 registryRestored = outcome.RestoredCount;
+                prunedValues = outcome.PrunedValues;
+                deletedKeys = outcome.DeletedKeys;
                 failures.AddRange(outcome.Failures);
+
+                if (outcome.Warnings is not null)
+                {
+                    warnings.AddRange(outcome.Warnings);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -176,17 +220,47 @@ public sealed class RestoreManager : IRestoreManager
 
         if (!string.IsNullOrWhiteSpace(manifest.Services))
         {
-            servicesRestored = await RestoreServicesAsync(
+            var serviceOutcome = await RestoreServicesAsync(
                 manifest.Services,
-                failures,
                 cancellationToken).ConfigureAwait(false);
+
+            servicesRestored = serviceOutcome.Restored;
+            serviceStatesRestored = serviceOutcome.StatesRestored;
+            failures.AddRange(serviceOutcome.Failures);
+            warnings.AddRange(serviceOutcome.Warnings);
         }
 
         var success = failures.Count == 0;
         var detail = $"{registryRestored} claves de registro y {servicesRestored} servicios restaurados.";
+
+        if (prunedValues > 0)
+        {
+            detail += $" {prunedValues} valores podados.";
+        }
+
+        if (deletedKeys > 0)
+        {
+            detail += $" {deletedKeys} claves eliminadas.";
+        }
+
+        if (serviceStatesRestored > 0)
+        {
+            detail += $" {serviceStatesRestored} estados de servicio restaurados.";
+        }
+
+        if (preRestore is not null)
+        {
+            detail += $" Respaldo previo #{preRestore.Id}.";
+        }
+
         if (!success)
         {
             detail += " Fallos: " + string.Join("; ", failures);
+        }
+
+        foreach (var warning in warnings)
+        {
+            detail += " " + warning;
         }
 
         await _logService.LogAsync(
@@ -198,22 +272,100 @@ public sealed class RestoreManager : IRestoreManager
             backup.Id,
             cancellationToken).ConfigureAwait(false);
 
+        var message = success
+            ? $"Respaldo «{backup.Name}» restaurado correctamente."
+            : $"Restauración parcial de «{backup.Name}»: {failures.Count} con error.";
+
+        if (warnings.Count > 0)
+        {
+            message += " Advertencias: " + string.Join(" ", warnings);
+        }
+
+        if (preRestore is not null)
+        {
+            message += $" Respaldo previo: {preRestore.FilePath}.";
+        }
+
         return new RestoreResult(
             success,
             registryRestored,
             servicesRestored,
             failures,
-            success
-                ? $"Respaldo «{backup.Name}» restaurado correctamente."
-                : $"Restauración parcial de «{backup.Name}»: {failures.Count} con error.");
+            message,
+            prunedValues,
+            deletedKeys,
+            serviceStatesRestored,
+            preRestore?.FilePath);
     }
 
-    private async Task<int> RestoreServicesAsync(
-        string servicesFilePath,
-        ICollection<string> failures,
+    /// <summary>
+    /// Verifica el SHA-256 de los componentes del respaldo. Devuelve un mensaje
+    /// de error si alguna verificacion falla, o <c>null</c> si todo es integro.
+    /// Los respaldos de la version 1 no registran los hashes de componentes y
+    /// se aceptan con una advertencia.
+    /// </summary>
+    private static async Task<string?> VerifyComponentsAsync(
+        Backup backup,
+        BackupManifestDto manifest,
+        ICollection<string> warnings,
         CancellationToken cancellationToken)
     {
-        List<ServiceBackupEntry>? entries;
+        if (!string.IsNullOrWhiteSpace(manifest.Registry))
+        {
+            if (!string.IsNullOrWhiteSpace(manifest.RegistryManifestSha256))
+            {
+                if (!File.Exists(manifest.Registry))
+                {
+                    return "No se encontró el manifiesto de registro del respaldo.";
+                }
+
+                var hash = await Sha256Helper
+                    .ComputeFileHashAsync(manifest.Registry, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (!string.Equals(hash, manifest.RegistryManifestSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return "La verificación SHA-256 del manifiesto de registro falló: el respaldo fue modificado.";
+                }
+            }
+            else
+            {
+                warnings.Add("Respaldo antiguo: no se verificó el hash del manifiesto de registro.");
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(manifest.Services))
+        {
+            if (!string.IsNullOrWhiteSpace(manifest.ServicesSha256))
+            {
+                if (!File.Exists(manifest.Services))
+                {
+                    return "No se encontró el respaldo de servicios.";
+                }
+
+                var hash = await Sha256Helper
+                    .ComputeFileHashAsync(manifest.Services, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (!string.Equals(hash, manifest.ServicesSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return "La verificación SHA-256 del respaldo de servicios falló: el respaldo fue modificado.";
+                }
+            }
+            else
+            {
+                warnings.Add("Respaldo antiguo: no se verificó el hash del respaldo de servicios.");
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<ServiceRestoreOutcome> RestoreServicesAsync(
+        string servicesFilePath,
+        CancellationToken cancellationToken)
+    {
+        List<ServiceBackupEntryDto>? entries;
 
         try
         {
@@ -221,21 +373,30 @@ public sealed class RestoreManager : IRestoreManager
                 .ReadAllTextAsync(servicesFilePath, cancellationToken)
                 .ConfigureAwait(false);
 
-            entries = JsonSerializer.Deserialize<List<ServiceBackupEntry>>(json, JsonOptions);
+            entries = JsonSerializer.Deserialize<List<ServiceBackupEntryDto>>(json, JsonOptions);
         }
         catch (Exception ex)
         {
-            failures.Add($"Servicios: no se pudo leer el respaldo ({ex.Message}).");
-            return 0;
+            return new ServiceRestoreOutcome(
+                0,
+                0,
+                new List<string> { $"Servicios: no se pudo leer el respaldo ({ex.Message})." },
+                Array.Empty<string>());
         }
 
         if (entries is null)
         {
-            failures.Add("Servicios: el respaldo está vacío.");
-            return 0;
+            return new ServiceRestoreOutcome(
+                0,
+                0,
+                new List<string> { "Servicios: el respaldo está vacío." },
+                Array.Empty<string>());
         }
 
         var restored = 0;
+        var statesRestored = 0;
+        var failures = new List<string>();
+        var warnings = new List<string>();
 
         foreach (var entry in entries)
         {
@@ -246,7 +407,7 @@ public sealed class RestoreManager : IRestoreManager
                 continue;
             }
 
-            var mode = MapStartMode(entry.StartMode);
+            var mode = ServiceStartModeParser.Parse(entry.StartMode);
             if (mode == ServiceStartMode.Desconocido)
             {
                 failures.Add($"{entry.Name}: tipo de inicio desconocido «{entry.StartMode}».");
@@ -263,14 +424,13 @@ public sealed class RestoreManager : IRestoreManager
                     .GetAsync(entry.Name, cancellationToken)
                     .ConfigureAwait(false);
 
-                if (after?.StartMode == mode)
-                {
-                    restored++;
-                }
-                else
+                if (after?.StartMode != mode)
                 {
                     failures.Add($"{entry.Name}: quedó en {after?.StartMode.ToString() ?? "desconocido"}.");
+                    continue;
                 }
+
+                restored++;
             }
             catch (OperationCanceledException)
             {
@@ -282,7 +442,7 @@ public sealed class RestoreManager : IRestoreManager
             }
         }
 
-        return restored;
+        return new ServiceRestoreOutcome(restored, statesRestored, failures, warnings);
     }
 
     private async Task<RestoreResult> FailAsync(
@@ -313,25 +473,9 @@ public sealed class RestoreManager : IRestoreManager
         return RestoreResult.Failed(message);
     }
 
-    private static ServiceStartMode MapStartMode(string? value) =>
-        value?.Trim().ToLowerInvariant() switch
-        {
-            "auto" or "automatic" => ServiceStartMode.Automatico,
-            "manual" => ServiceStartMode.Manual,
-            "disabled" => ServiceStartMode.Deshabilitado,
-            "boot" or "system" => ServiceStartMode.Automatico,
-            _ => ServiceStartMode.Desconocido
-        };
-
-    private sealed record BackupManifest(
-        DateTime CreatedAt,
-        string? Description,
-        string? Registry,
-        string? Services);
-
-    private sealed record ServiceBackupEntry(
-        string Name,
-        string DisplayName,
-        string StartMode,
-        string State);
+    private sealed record ServiceRestoreOutcome(
+        int Restored,
+        int StatesRestored,
+        IReadOnlyList<string> Failures,
+        IReadOnlyList<string> Warnings);
 }
