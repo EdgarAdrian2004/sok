@@ -49,6 +49,14 @@ public sealed class RegistryBackupIntegrationTests : IDisposable
 
             Assert.Equal(fullPath, entry.GetProperty("Key").GetString());
             Assert.False(string.IsNullOrWhiteSpace(entry.GetProperty("FileName").GetString()));
+            Assert.True(entry.GetProperty("KeyExisted").GetBoolean());
+
+            var valueNames = entry.GetProperty("ValueNames")
+                .EnumerateArray()
+                .Select(item => item.GetString())
+                .ToList();
+
+            Assert.Contains("ValorDePrueba", valueNames);
 
             var hash = entry.GetProperty("HashSha256").GetString();
             Assert.NotNull(hash);
@@ -84,6 +92,8 @@ public sealed class RegistryBackupIntegrationTests : IDisposable
         Assert.Equal(missingPath, entry.GetProperty("Key").GetString());
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("FileName").ValueKind);
         Assert.Equal(JsonValueKind.Null, entry.GetProperty("HashSha256").ValueKind);
+        Assert.False(entry.GetProperty("KeyExisted").GetBoolean());
+        Assert.Empty(entry.GetProperty("ValueNames").EnumerateArray().ToList());
         Assert.Contains(
             "no requiere respaldo",
             entry.GetProperty("Error").GetString(),
