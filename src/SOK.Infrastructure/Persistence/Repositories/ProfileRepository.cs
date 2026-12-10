@@ -89,6 +89,87 @@ public sealed class ProfileRepository : IProfileRepository
         return Convert.ToInt32(result);
     }
 
+    public async Task<int> AddWithSettingsAsync(
+        Profile profile,
+        IReadOnlyList<ProfileSetting> settings,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentException.ThrowIfNullOrWhiteSpace(profile.Name);
+
+        var now = DateTime.Now;
+        profile.CreatedAt = profile.CreatedAt == default ? now : profile.CreatedAt;
+        profile.UpdatedAt = now;
+
+        await using var connection = _context.CreateConnection();
+        await using var transaction = await connection
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        try
+        {
+            await using (var command = connection.CreateCommand())
+            {
+                command.Transaction = (SqliteTransaction)transaction;
+                command.CommandText = """
+                    INSERT INTO Profiles (Name, Type, Description, IsDefault, CreatedAt, UpdatedAt)
+                    VALUES (@Name, @Type, @Description, @IsDefault, @CreatedAt, @UpdatedAt);
+                    SELECT last_insert_rowid();
+                    """;
+
+                command.Parameters.AddWithValue("@Name", profile.Name.Trim());
+                command.Parameters.AddWithValue("@Type", profile.Type.ToString());
+                command.Parameters.AddWithValue("@Description", (object?)SqliteMapping.NullableString(profile.Description) ?? DBNull.Value);
+                command.Parameters.AddWithValue("@IsDefault", profile.IsDefault ? 1 : 0);
+                command.Parameters.AddWithValue("@CreatedAt", SqliteMapping.ToDb(profile.CreatedAt));
+                command.Parameters.AddWithValue("@UpdatedAt", SqliteMapping.ToDb(profile.UpdatedAt));
+
+                var result = await command
+                    .ExecuteScalarAsync(cancellationToken)
+                    .ConfigureAwait(false);
+
+                profile.Id = Convert.ToInt32(result);
+            }
+
+            foreach (var setting in settings)
+            {
+                ArgumentNullException.ThrowIfNull(setting);
+                ArgumentException.ThrowIfNullOrWhiteSpace(setting.TargetKey);
+
+                setting.ProfileId = profile.Id;
+
+                await using var command = connection.CreateCommand();
+                command.Transaction = (SqliteTransaction)transaction;
+                command.CommandText = """
+                    INSERT INTO ProfileSettings (ProfileId, Module, TargetKey, Action, Value)
+                    VALUES (@ProfileId, @Module, @TargetKey, @Action, @Value);
+                    SELECT last_insert_rowid();
+                    """;
+
+                command.Parameters.AddWithValue("@ProfileId", setting.ProfileId);
+                command.Parameters.AddWithValue("@Module", setting.Module.ToString());
+                command.Parameters.AddWithValue("@TargetKey", setting.TargetKey.Trim());
+                command.Parameters.AddWithValue("@Action", setting.Action.ToString());
+                command.Parameters.AddWithValue("@Value", (object?)SqliteMapping.NullableString(setting.Value) ?? DBNull.Value);
+
+                var result = await command
+                    .ExecuteScalarAsync(cancellationToken)
+                    .ConfigureAwait(false);
+
+                setting.Id = Convert.ToInt32(result);
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return profile.Id;
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            throw;
+        }
+    }
+
     public async Task UpdateAsync(Profile profile, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);

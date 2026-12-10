@@ -250,13 +250,13 @@ public sealed class ProfileManagerTests
             .Setup(repository => repository.GetByNameAsync("Gamer (importado)", It.IsAny<CancellationToken>()))
             .ReturnsAsync((Profile?)null);
         profiles
-            .Setup(repository => repository.AddAsync(It.IsAny<Profile>(), It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.AddWithSettingsAsync(
+                It.IsAny<Profile>(),
+                It.IsAny<IReadOnlyList<ProfileSetting>>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(10);
 
         var profileSettings = new Mock<IProfileSettingRepository>();
-        profileSettings
-            .Setup(repository => repository.AddAsync(It.IsAny<ProfileSetting>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
 
         var manager = CreateManager(profiles: profiles, profileSettings: profileSettings);
         var path = Path.Combine(Path.GetTempPath(), $"sok-import-{Guid.NewGuid():N}.json");
@@ -282,11 +282,18 @@ public sealed class ProfileManagerTests
             Assert.Equal("Gamer (importado)", imported.Name);
             Assert.Equal(ProfileType.Personalizado, imported.Type);
 
+            profiles.Verify(
+                repository => repository.AddWithSettingsAsync(
+                    It.Is<Profile>(profile => profile.Name == "Gamer (importado)"),
+                    It.Is<IReadOnlyList<ProfileSetting>>(settings => settings.Count == 2),
+                    It.IsAny<CancellationToken>()),
+                Times.Once);
+
             profileSettings.Verify(
                 repository => repository.AddAsync(
-                    It.Is<ProfileSetting>(setting => setting.ProfileId == 10),
+                    It.IsAny<ProfileSetting>(),
                     It.IsAny<CancellationToken>()),
-                Times.Exactly(2));
+                Times.Never);
         }
         finally
         {

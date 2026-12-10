@@ -415,16 +415,8 @@ public sealed class ProfileManager : IProfileManager
         };
 
         profile.Id = await _profileRepository
-            .AddAsync(profile, cancellationToken)
+            .AddWithSettingsAsync(profile, settings, cancellationToken)
             .ConfigureAwait(false);
-
-        foreach (var setting in settings)
-        {
-            setting.ProfileId = profile.Id;
-            await _profileSettingRepository
-                .AddAsync(setting, cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         await _logService.LogAsync(
             LogModule.Perfiles,
