@@ -12,6 +12,17 @@ namespace SOK.UI.Navigation;
 public sealed class NavigationService : INavigationService
 {
     private readonly Dictionary<string, FrameworkElement> _views = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<string, FrameworkElement> _viewFactory;
+
+    public NavigationService()
+        : this(CreateView)
+    {
+    }
+
+    internal NavigationService(Func<string, FrameworkElement> viewFactory)
+    {
+        _viewFactory = viewFactory ?? throw new ArgumentNullException(nameof(viewFactory));
+    }
 
     public event EventHandler<string>? NavigationRequested;
 
@@ -33,7 +44,20 @@ public sealed class NavigationService : INavigationService
             return cached;
         }
 
-        FrameworkElement view = key switch
+        var view = _viewFactory(key);
+
+        _views[key] = view;
+        return view;
+    }
+
+    public void RequestNavigation(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        NavigationRequested?.Invoke(this, key);
+    }
+
+    private static FrameworkElement CreateView(string key) =>
+        key switch
         {
             "Dashboard" => new DashboardView
             {
@@ -65,14 +89,4 @@ public sealed class NavigationService : INavigationService
             },
             _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Módulo desconocido.")
         };
-
-        _views[key] = view;
-        return view;
-    }
-
-    public void RequestNavigation(string key)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        NavigationRequested?.Invoke(this, key);
-    }
 }

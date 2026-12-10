@@ -26,7 +26,7 @@ public partial class App : System.Windows.Application
     private Mutex? _instanceMutex;
     private bool _ownsMutex;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -41,7 +41,7 @@ public partial class App : System.Windows.Application
         try
         {
             var dbContext = new SokDbContext(SokPaths.DatabasePath);
-            dbContext.InitializeAsync().GetAwaiter().GetResult();
+            await dbContext.InitializeAsync().ConfigureAwait(true);
 
             var services = new ServiceCollection();
 
@@ -89,7 +89,15 @@ public partial class App : System.Windows.Application
 
             Ioc.Default.ConfigureServices(services.BuildServiceProvider());
 
-            Ioc.Default.GetRequiredService<ThemeService>().ApplySaved();
+            await Ioc.Default
+                .GetRequiredService<IProfileManager>()
+                .EnsureDefaultSettingsAsync()
+                .ConfigureAwait(true);
+
+            await Ioc.Default
+                .GetRequiredService<ThemeService>()
+                .ApplySavedAsync()
+                .ConfigureAwait(true);
 
             var window = new MainWindow
             {
@@ -99,7 +107,7 @@ public partial class App : System.Windows.Application
             MainWindow = window;
             window.Show();
 
-            ShowTutorialOnFirstRun();
+            await ShowTutorialOnFirstRunAsync().ConfigureAwait(true);
             StartRetention();
         }
         catch (Exception ex)
@@ -254,15 +262,14 @@ public partial class App : System.Windows.Application
     /// Abre el tutorial automáticamente la primera vez que se ejecuta la
     /// aplicación. La marca se guarda al completar o saltar la guía.
     /// </summary>
-    private static void ShowTutorialOnFirstRun()
+    private static async Task ShowTutorialOnFirstRunAsync()
     {
         try
         {
             var settings = Ioc.Default.GetRequiredService<ISettingsRepository>();
-            var completed = settings
+            var completed = await settings
                 .GetAsync(TutorialViewModel.TutorialCompletedKey)
-                .GetAwaiter()
-                .GetResult();
+                .ConfigureAwait(true);
 
             if (!string.Equals(completed?.Value, "true", StringComparison.OrdinalIgnoreCase))
             {
