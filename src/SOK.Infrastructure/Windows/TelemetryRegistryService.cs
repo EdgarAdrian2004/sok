@@ -42,7 +42,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
 
         var (hive, subPath) = RegistryPathHelper.Parse(registryPath);
 
-        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         using var key = baseKey.OpenSubKey(subPath, writable: false);
         if (key is null)
         {
@@ -80,7 +80,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
 
         var (hive, subPath) = RegistryPathHelper.Parse(registryPath);
 
-        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default);
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         using var key = baseKey.CreateSubKey(subPath, writable: true)
             ?? throw new InvalidOperationException($"No se pudo abrir la clave '{registryPath}' para escritura.");
 
