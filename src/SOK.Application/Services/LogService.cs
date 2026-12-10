@@ -1,4 +1,5 @@
 using SOK.Application.Abstractions;
+using SOK.Application.Common;
 using SOK.Domain.Abstractions;
 using SOK.Domain.Entities;
 using SOK.Domain.Enums;
@@ -6,8 +7,9 @@ using SOK.Domain.Enums;
 namespace SOK.Application.Services;
 
 /// <summary>
-/// Implementación de la bitácora: construye la entrada y delega su
-/// persistencia en el repositorio.
+/// Implementación de la bitácora: construye la entrada, la persiste en SQLite
+/// y deja una copia en el archivo diario. Si la base de datos falla, el
+/// archivo conserva el rastro del error.
 /// </summary>
 public sealed class LogService : ILogService
 {
@@ -18,7 +20,7 @@ public sealed class LogService : ILogService
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
     }
 
-    public Task LogAsync(
+    public async Task LogAsync(
         LogModule module,
         string action,
         string? targetKey,
@@ -40,6 +42,27 @@ public sealed class LogService : ILogService
             BackupId = backupId
         };
 
-        return _repository.AddAsync(entry, cancellationToken);
+        var level = result switch
+        {
+            ActionResult.Fallido => "ERROR",
+            ActionResult.Revertido => "INFO",
+            _ => "INFO"
+        };
+
+        var summary = $"{module} | {entry.Action} | {entry.TargetKey ?? "-"} | {entry.Detail ?? "-"}";
+
+        try
+        {
+            await _repository
+                .AddAsync(entry, cancellationToken)
+                .ConfigureAwait(false);
+
+            SokFileLog.Write(level, summary);
+        }
+        catch (Exception ex)
+        {
+            SokFileLog.Write("ERROR", summary, ex);
+            throw;
+        }
     }
 }
