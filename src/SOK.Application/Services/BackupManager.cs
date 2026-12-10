@@ -27,19 +27,22 @@ public sealed class BackupManager : IBackupManager
     private readonly IBackupRepository _backupRepository;
     private readonly ILogService _logService;
     private readonly IAppPathProvider _pathProvider;
+    private readonly IBackupRetentionService? _retentionService;
 
     public BackupManager(
         IRegistryBackupService registryBackupService,
         IServicesBackupService servicesBackupService,
         IBackupRepository backupRepository,
         ILogService logService,
-        IAppPathProvider pathProvider)
+        IAppPathProvider pathProvider,
+        IBackupRetentionService? retentionService = null)
     {
         _registryBackupService = registryBackupService ?? throw new ArgumentNullException(nameof(registryBackupService));
         _servicesBackupService = servicesBackupService ?? throw new ArgumentNullException(nameof(servicesBackupService));
         _backupRepository = backupRepository ?? throw new ArgumentNullException(nameof(backupRepository));
         _logService = logService ?? throw new ArgumentNullException(nameof(logService));
         _pathProvider = pathProvider ?? throw new ArgumentNullException(nameof(pathProvider));
+        _retentionService = retentionService;
     }
 
     public async Task<Backup> CreateFullBackupAsync(string? description = null, CancellationToken cancellationToken = default)
@@ -110,6 +113,24 @@ public sealed class BackupManager : IBackupManager
                 backup.Id,
                 cancellationToken).ConfigureAwait(false);
 
+            if (_retentionService is not null)
+            {
+                try
+                {
+                    await _retentionService
+                        .ApplyAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    // La retención es best-effort: no invalida el respaldo.
+                    SokFileLog.Write(
+                        "ERROR",
+                        "No se pudo aplicar la retención después del respaldo.",
+                        ex);
+                }
+            }
+
             return backup;
         }
         catch (Exception ex)
@@ -127,6 +148,33 @@ public sealed class BackupManager : IBackupManager
 
             throw;
         }
+    }
+
+    public async Task DeleteBackupAsync(int backupId, CancellationToken cancellationToken = default)
+    {
+        var backup = await _backupRepository
+            .GetByIdAsync(backupId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (backup is null)
+        {
+            return;
+        }
+
+        await _backupRepository
+            .DeleteAsync(backupId, cancellationToken)
+            .ConfigureAwait(false);
+
+        BackupStorage.TryDelete(backup.FilePath, _pathProvider.BackupDirectory);
+
+        await _logService.LogAsync(
+            LogModule.Respaldos,
+            "Eliminar respaldo",
+            backup.Name,
+            ActionResult.Exitoso,
+            "Respaldo eliminado por retención o solicitud del usuario.",
+            backup.Id,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
