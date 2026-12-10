@@ -66,7 +66,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: true,
-                requiresRestart: false),
+                requiresRestart: false,
+                note: "En Windows Home y Pro, el valor 0 se interpreta como «Básico»; el nivel «Seguridad» solo está disponible en Enterprise y Education."),
 
             Dword(
                 "telemetry-allow-policy",
@@ -78,7 +79,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: true,
-                requiresRestart: false),
+                requiresRestart: false,
+                note: "Windows Home y Pro pueden ignorar esta directiva; el valor efectivo queda en «Básico»."),
 
             Dword(
                 "diagtrack-service",
@@ -90,7 +92,8 @@ public static class TelemetryCatalog
                 disabled: "4",
                 enabled: "2",
                 requiresAdmin: true,
-                requiresRestart: true),
+                requiresRestart: true,
+                note: "Requiere reiniciar el equipo para que el servicio quede detenido."),
 
             Dword(
                 "dmwappush-service",
@@ -102,7 +105,8 @@ public static class TelemetryCatalog
                 disabled: "4",
                 enabled: "3",
                 requiresAdmin: true,
-                requiresRestart: true),
+                requiresRestart: true,
+                note: "Puede no existir en Windows 11 24H2 o posterior."),
 
             Dword(
                 "telemetry-device-name",
@@ -139,7 +143,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: false,
-                requiresRestart: true),
+                requiresRestart: true,
+                note: "Cortana ya no está disponible en Windows 11; la clave puede existir sin efecto."),
 
             Dword(
                 "cortana-consent",
@@ -175,7 +180,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: false,
-                requiresRestart: true),
+                requiresRestart: true,
+                note: "En Windows 11 24H2 o posterior la clave puede no existir y el cambio no se aplica."),
 
             Dword(
                 "search-location",
@@ -554,7 +560,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: false,
-                requiresRestart: false),
+                requiresRestart: false,
+                note: "Puede no existir en Windows 11 24H2 o posterior."),
 
             // ---------------- Historial de actividad ----------------
             Dword(
@@ -604,7 +611,8 @@ public static class TelemetryCatalog
                 disabled: "0",
                 enabled: "1",
                 requiresAdmin: false,
-                requiresRestart: false),
+                requiresRestart: false,
+                note: "Puede no existir en Windows 11 24H2 o posterior."),
 
             Dword(
                 "language-list-access",
@@ -629,7 +637,8 @@ public static class TelemetryCatalog
         string disabled,
         string enabled,
         bool requiresAdmin,
-        bool requiresRestart) =>
+        bool requiresRestart,
+        string? note = null) =>
         new()
         {
             Id = id,
@@ -642,7 +651,8 @@ public static class TelemetryCatalog
             DisabledValue = disabled,
             EnabledValue = enabled,
             RequiresAdmin = requiresAdmin,
-            RequiresRestart = requiresRestart
+            RequiresRestart = requiresRestart,
+            Note = note
         };
 
     private static TelemetryKey String(
@@ -655,7 +665,8 @@ public static class TelemetryCatalog
         string disabled,
         string enabled,
         bool requiresAdmin,
-        bool requiresRestart) =>
+        bool requiresRestart,
+        string? note = null) =>
         new()
         {
             Id = id,
@@ -668,6 +679,7 @@ public static class TelemetryCatalog
             DisabledValue = disabled,
             EnabledValue = enabled,
             RequiresAdmin = requiresAdmin,
-            RequiresRestart = requiresRestart
+            RequiresRestart = requiresRestart,
+            Note = note
         };
 }

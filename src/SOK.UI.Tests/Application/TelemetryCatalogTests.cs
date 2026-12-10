@@ -88,4 +88,17 @@ public sealed class TelemetryCatalogTests
         first[0].Status = TelemetryStatus.Deshabilitado;
         Assert.Equal(TelemetryStatus.Desconocido, second[0].Status);
     }
+
+    [Fact]
+    public void Catalogo_LasClavesConLimitacionesConocidasTienenNota()
+    {
+        var catalog = TelemetryCatalog.CreateDefinitions();
+
+        var telemetry = Assert.Single(catalog, key => key.Id == "telemetry-allow");
+        Assert.False(string.IsNullOrWhiteSpace(telemetry.Note));
+
+        Assert.Contains(
+            catalog,
+            key => key.Id == "search-bing" && !string.IsNullOrWhiteSpace(key.Note));
+    }
 }

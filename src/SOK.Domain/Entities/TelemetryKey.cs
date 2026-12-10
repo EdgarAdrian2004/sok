@@ -36,6 +36,13 @@ public sealed class TelemetryKey
     /// <summary>Indica si Windows necesita reiniciarse (o reiniciar el Explorador) para aplicar el cambio.</summary>
     public bool RequiresRestart { get; init; }
 
+    /// <summary>
+    /// Limitación conocida de la clave (por ejemplo, un valor que Windows
+    /// Home y Pro ignoran o una clave que puede no existir en versiones
+    /// recientes). Es opcional.
+    /// </summary>
+    public string? Note { get; init; }
+
     /// <summary>Estado observado en el equipo; se recalcula al consultar el registro.</summary>
     public TelemetryStatus Status { get; set; } = TelemetryStatus.Desconocido;
 

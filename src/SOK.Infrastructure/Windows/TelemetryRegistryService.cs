@@ -63,7 +63,7 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
                 TelemetryValueKind.Dword,
                 Convert.ToInt32(rawValue, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
             RegistryValueKind.QWord => new TelemetryValue(
-                TelemetryValueKind.Dword,
+                TelemetryValueKind.Qword,
                 Convert.ToInt64(rawValue, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)),
             _ => new TelemetryValue(TelemetryValueKind.String, rawValue.ToString() ?? string.Empty)
         };
@@ -89,6 +89,11 @@ public sealed class TelemetryRegistryService : ITelemetryRegistryService
             case TelemetryValueKind.Dword:
                 var number = int.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
                 key.SetValue(valueName, number, RegistryValueKind.DWord);
+                break;
+
+            case TelemetryValueKind.Qword:
+                var longNumber = long.Parse(value, NumberStyles.Integer, CultureInfo.InvariantCulture);
+                key.SetValue(valueName, longNumber, RegistryValueKind.QWord);
                 break;
 
             default:

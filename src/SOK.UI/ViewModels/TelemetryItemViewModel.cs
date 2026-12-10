@@ -39,6 +39,10 @@ public partial class TelemetryItemViewModel : ObservableObject
 
     public bool RequiresRestart => Key.RequiresRestart;
 
+    public string? Note => Key.Note;
+
+    public bool HasNote => !string.IsNullOrWhiteSpace(Key.Note);
+
     public TelemetryStatus Status => Key.Status;
 
     public string StatusText =>
