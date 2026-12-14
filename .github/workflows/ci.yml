@@ -24,7 +24,7 @@ jobs:
   compilar-y-probar:
     name: Compilar y probar (Windows)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Descargar el codigo
@@ -48,6 +48,21 @@ jobs:
           dotnet test SOK.sln -c Release --no-build --nologo
           --results-directory artifacts/test-results
           --logger "trx;LogFileName=resultados.trx"
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Generar el instalador
+        shell: pwsh
+        run: ./scripts/installer.ps1 -Configuration Release
+
+      - name: Publicar el instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-sok
+          path: artifacts/installer/*.exe
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Resumir los resultados
         if: always()

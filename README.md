@@ -7,7 +7,7 @@ Aplicación de escritorio Windows (C# .NET 8 + WPF + MVVM) que unifica las herra
 Proyecto de titulación (TAP) — **Edgar Adrian Flores Herrera**
 IESTP "Trujillo" — Diseño y Programación Web
 
-**Estado:** Sprints 1 a 5 completados (Bloque C cerrado). La siguiente etapa es el Bloque D: validación en campo, instalador y cierre del informe.
+**Estado:** Sprints 1 a 5 y auditoría técnica completados. Bloque D en curso: el instalador se genera automáticamente en CI.
 
 ## Módulos
 
@@ -49,15 +49,36 @@ SOK.UI → SOK.Infrastructure → SOK.Application → SOK.Domain
 
 ## Requisitos
 
-- Windows 10 o 11
+**Para usar SOK**
+
+- Windows 10 o 11 (x64)
+- Permisos de administrador (la aplicación modifica el registro y servicios del sistema)
+
+**Para desarrollar**
+
 - .NET 8 SDK
-- Visual Studio 2022
+- Visual Studio 2022 (opcional)
+- Inno Setup 6 (solo para generar el instalador)
+
+## Instalación
+
+La versión distribuible es **autocontenida**: incluye el runtime de .NET 8 y no requiere instalarlo en el equipo destino. El instalador se publica como artefacto `instalador-sok` en cada ejecución del workflow de CI.
+
+Para generarlo localmente:
+
+```powershell
+./scripts/installer.ps1
+```
+
+El resultado queda en `artifacts/installer/SOK-Setup-1.0.0-x64.exe`. Al desinstalar, SOK pregunta si se desean eliminar la base de datos, la bitácora y los respaldos de `%LOCALAPPDATA%\SOK`; por defecto los conserva.
 
 ## Estructura del repositorio
 
 ```
 src/        código de las cuatro capas
 docs/       diagramas UML y diseño de base de datos
+installer/  script de Inno Setup para el instalador
+scripts/    compilación, pruebas, publicación e instalador
 *.md        documentación del proyecto
 ```
 
@@ -68,7 +89,9 @@ El workflow `.github/workflows/ci.yml` se ejecuta en cada push y en cada pull re
 1. Instala el SDK de .NET 8.
 2. Restaura los paquetes de la solución.
 3. Compila `SOK.sln` en configuración `Release`.
-4. Ejecuta las 167 pruebas (149 unitarias + 18 de integración) y publica el resumen y el archivo TRX como artefacto.
+4. Ejecuta las 198 pruebas (unitarias y de integración) y publica el resumen y el archivo TRX como artefacto.
+5. Instala Inno Setup y genera el instalador autocontenido.
+6. Publica el instalador como artefacto `instalador-sok` (14 días de retención).
 
 ## Documentación
 
