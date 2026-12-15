@@ -106,6 +106,54 @@ public sealed class MarkdownFlowDocumentBuilderTests
         Assert.Empty(document.Blocks);
     });
 
+    [Fact]
+    public void Build_SinTituloInicial_OmiteElEncabezadoDeNivel1() => RunInSta(() =>
+    {
+        var document = MarkdownFlowDocumentBuilder.Build(
+            """
+            # Bienvenida a SOK
+
+            Texto del paso.
+            """,
+            includeLeadingTitle: false);
+
+        var paragraph = document.Blocks.OfType<Paragraph>().Single();
+        var text = new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text.Trim();
+
+        Assert.Equal("Texto del paso.", text);
+        Assert.Equal(13, paragraph.FontSize);
+    });
+
+    [Fact]
+    public void Build_ConTituloInicial_ConservaElEncabezadoDeNivel1() => RunInSta(() =>
+    {
+        var document = MarkdownFlowDocumentBuilder.Build(
+            """
+            # Bienvenida a SOK
+
+            Texto del paso.
+            """);
+
+        var heading = document.Blocks.OfType<Paragraph>().First();
+
+        Assert.Equal(24, heading.FontSize);
+    });
+
+    [Fact]
+    public void Build_LasTablasUsanColumnasProporcionales() => RunInSta(() =>
+    {
+        var document = MarkdownFlowDocumentBuilder.Build(
+            """
+            | Categoría | Clave | Acción |
+            | --- | --- | --- |
+            | Privacidad | DiagTrack | Detener |
+            """);
+
+        var table = document.Blocks.OfType<Table>().Single();
+
+        Assert.All(table.Columns, column => Assert.Equal(GridUnitType.Star, column.Width.GridUnitType));
+    });
+
     private static IEnumerable<T> Descendants<T>(InlineCollection inlines)
         where T : Inline
     {
