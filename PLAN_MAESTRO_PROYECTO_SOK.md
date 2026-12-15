@@ -3,8 +3,8 @@
 ## System Optimization Key — Trabajo de Aplicación Profesional
 
 > **Documento de referencia única** para el desarrollo del TAP de Edgar Adrian Flores Herrera.
-> Generado el: 29 de septiembre de 2026 — Actualizado: 14 de diciembre de 2026
-> Versión: 1.15 (instalador autocontenido y empaquetado en CI)
+> Generado el: 29 de septiembre de 2026 - Actualizado: 14 de diciembre de 2026
+> Versión: 1.16 (auditoría visual y corrección de la interfaz)
 > Estado: En desarrollo (Bloque A 5/6; Bloque B 8/8 ✅; Bloque C — Sprints 1 a 5 completados; Bloque C.5 — diseño visual completado; auditoría técnica aplicada; Bloque D en curso — D.4 completado)
 
 ---
@@ -1084,6 +1084,57 @@ interacciones), `127e840` (seis pantallas) y `4d15c16` (documentación).
 | D.6 | Redactar Recomendaciones (metodológicas, académicas, prácticas) | Recomendaciones | ⏳ Pendiente |
 | D.7 | Revisión final con Normas APA + entregable impreso | — (cierre) | ⏳ Pendiente |
 
+#### Detalle de D.4 - Auditoría visual y corrección de la interfaz (v1.16)
+
+La revisión de las capturas aportadas por el usuario en tema claro y oscuro, a 1120 × 720 y
+900 × 560, permitió identificar cinco clases de defectos en las siete vistas y en `MainWindow`:
+
+1. **El cuerpo del tutorial desaparecía en tema oscuro.** `MarkdownFlowDocumentBuilder` creaba los
+   documentos con pinceles literales del tema claro (`#0F172A`, `#475569`, `#E2E8F0`). Al no ser
+   referencias dinámicas, el texto quedaba oscuro sobre fondo oscuro.
+2. **El título se duplicaba.** El paso se mostraba con la cabecera de la vista y, además, con el
+   encabezado de nivel 1 del propio Markdown.
+3. **La tabla del paso «Panel de control» era ilegible.** Las columnas no tenían ancho definido y
+   las filas se colapsaban.
+4. **La barra de acciones se desbordaba** a 900 px de ancho: cuatro botones y un texto se comprimían
+   en una fila que no cabía y el mensaje de estado se partía en vertical.
+5. **El contraste era insuficiente en varios elementos.** El texto blanco sobre `AccentBrush` daba
+   ≈ 2,1:1 en tema oscuro; los pasos pendientes del índice usaban el color secundario sobre la
+   tarjeta clara; el botón de tema y el elemento seleccionado del menú fijaban `White`.
+
+Correcciones aplicadas:
+
+- `ThemeResourceHelper` centraliza el acceso al tema. El generador de Markdown vincula cada
+  propiedad con `SetResourceReference` (`TextPrimaryBrush`, `TextSecondaryBrush`, `AccentBrush`,
+  `BorderBrush`, `SurfaceSubtleBrush`, `AccentSubtleBrush`), de modo que el cambio de tema se
+  aplica sin reconstruir el documento.
+- Se añaden los tokens `AccentForegroundColor`, `SuccessForegroundColor` y `SwitchThumbColor` en
+  `Light.xaml` y `Dark.xaml`, con sus pinceles asociados. Los textos sobre acento y sobre éxito
+  cumplen 4,5:1 o más en ambos temas.
+- `MarkdownFlowDocumentBuilder.Build` acepta `includeLeadingTitle`; el tutorial lo invoca con
+  `false` para no repetir el título. Las tablas usan columnas proporcionales (`*`).
+- El índice del tutorial pasa a 240 px fijos con título en varias líneas mediante rejilla; la barra
+  inferior se organiza en filas (mensaje, botón de módulo y navegación) y «Saltar tutorial» se
+  mueve al panel lateral. El mensaje de estado solo se muestra cuando aporta información.
+- El stepper del tutorial usa `StepStateConverter` y desencadenadores de datos con recursos
+  dinámicos: los colores se recalculan al cambiar de tema, y los pasos completados muestran una
+  marca de verificación. Los botones y el menú lateral toman su color de los tokens
+  (`AccentForegroundBrush`), y ambos incorporan anillo de foco visible para teclado.
+- Se define una plantilla propia de `ComboBox` y de `Slider` acorde al tema, y los `ScrollViewer`
+  de las siete vistas desactivan el desplazamiento horizontal. Los grupos de acciones usan
+  `WrapPanel` y los anchos fijos se sustituyen por `MinWidth`/`MaxWidth`.
+- `MainWindow` muestra la versión leída del ensamblado (`v1.0.0`) en lugar del texto fijo
+  «v0.1 · Sprint 5», y el botón de tema incluye icono y etiqueta accesible.
+
+Verificación: la interfaz se renderizó fuera de pantalla mediante un arnés WPF temporal que
+compone el contenedor real con los servicios de la aplicación, las siete vistas y los dos temas a
+1120 × 720 y 900 × 560. El arnés no forma parte del repositorio. Se añadieron pruebas de los
+convertidores del stepper, del generador de Markdown con y sin título inicial, de las columnas
+proporcionales de las tablas, de la paridad de claves entre temas, del contraste WCAG AA de los
+textos sobre acento y éxito, y de ausencia de colores literales en XAML. La suite pasa de 198 a
+**214 pruebas correctas**. La validación final con capturas en el equipo del usuario queda
+pendiente, porque la aplicación requiere elevación para ejecutarse.
+
 ---
 
 ## 10. MAPA DE ENTREGABLES
@@ -1403,6 +1454,7 @@ Lee primero el PLAN\_MAESTRO\_SOK.md completo y luego ayúdame con:
 | 1.13 | 03/11/2026 | **Fase de diseño visual y tema oscuro (Bloque C.5).** Se define el sistema de diseño en `docs/design/design-tokens.json`: **451 tokens** (179 globales, 72 semánticos por tema y 128 de componentes) para tema claro, oscuro, alto contraste y contraste forzado. Se construye un **prototipo navegable de seis pantallas** en HTML, CSS y JavaScript sin dependencias (`docs/design/prototype/`), que se abre desde `index.html` sin compilación ni servidor y sirve de referencia para la traducción a WPF. El prototipo reemplaza Inter por Segoe UI, adopta iconografía de trazo de 24 × 24 y geometría Fluent, y **rediseña el paso «Panel de control» del tutorial** con estados de paso accesibles, mapa numerado de la interfaz y barra de acciones fija. Se documentan las decisiones, la lista de accesibilidad verificada y la correspondencia entre tokens CSS y `Theme.xaml` en `docs/design/prototype/README.md`. **Alcance nuevo:** el tema oscuro, que la v1.12 no contemplaba, pasa a formar parte del producto. La lógica de negocio no se modifica y las 167 pruebas siguen siendo el criterio de no regresión. |
 | 1.14 | 10/12/2026 | **Auditoría técnica integral (fases 0 a 4).** Se corrige la estabilidad, el rendimiento y la trazabilidad del producto sin cambiar el stack ni la arquitectura de cuatro capas. **Fase 0:** configuración de compilación centralizada, `.editorconfig`, `.gitattributes`, perfil de publicación `win-x64`, corrección del icono de `BackupsView` y revisión estática con nivel `latest-minimum`. **Fase 1:** respaldo estricto del registro que aborta si una clave existente no se exporta y registra las inexistentes como «no requiere respaldo»; restauración que poda únicamente las claves administradas por `TelemetryCatalog` y nunca elimina por completo `HKLM\SYSTEM\...\DiagTrack`; respaldos de servicios con hash SHA-256 y carpetas únicas; verificación de integridad y respaldo previo a toda restauración; devolución de cada servicio a su tipo de inicio anterior; mensajes de la interfaz alineados con el resultado real. **Fase 2:** bitácora en archivo con rotación diaria y purga a 90 días; retención automática de 10 respaldos completos; manejo global de excepciones e instancia única; importación de perfiles transaccional; `busy_timeout` de 5 s y migraciones controladas con `PRAGMA user_version`. **Fase 3:** el panel de control abandona WMI en el camino caliente y usa `GetSystemTimes`, `GlobalMemoryStatusEx` y `DriveInfo` con datos estáticos cacheados; `Start`/`Stop` idempotentes ligados a `Loaded`/`Unloaded`; telemetría con tipo `Qword`, notas por clave, texto secundario y lectura explícita de `Registry64`; liberación de memoria que excluye el proceso propio y los procesos críticos e informa `ProcessesSkipped`. **Fase 4:** los respaldos creados por telemetría y servicios exponen `BackupId` y la aplicación de perfiles enlaza el último respaldo con la bitácora; los ajustes por defecto de los perfiles base se completan una sola vez en el arranque y no como efecto secundario de las consultas; el arranque y la carga del tema son asíncronos y no bloquean el hilo de la interfaz; se verificó que ambas invocaciones de `reg.exe` tienen tiempo de espera y drenaje paralelo de flujos; se añadieron pruebas de `ThemeService` y `NavigationService`. Verificación: 0 errores y 0 advertencias en Debug y Release, **198/198 pruebas correctas** (31 nuevas). Deuda técnica registrada: `global.json` pendiente de la instalación del SDK de .NET 8 en el equipo de desarrollo y `Directory.Packages.props` pospuesto. |
 | 1.15 | 14/12/2026 | **Bloque D — D.4: instalador autocontenido (Inno Setup).** Se añade `installer/SOK.iss` para Inno Setup 6 con instalación por máquina en `{autopf}\SOK`, arquitectura x64, requisito de Windows 10 o superior, `AppId` estable, `AppMutex` compartido con la aplicación, accesos directos en Inicio y escritorio opcional, y entrada en «Agregar o quitar programas». La desinstalación pregunta si se eliminan la base de datos, la bitácora y los respaldos de `%LOCALAPPDATA%\SOK`; «No» es la opción predeterminada y en modo silencioso los datos se conservan. `scripts/installer.ps1` lee la versión de `SOK.UI.csproj`, publica la aplicación de forma autocontenida (`win-x64`, 481 archivos y 163,9 MB), localiza `ISCC.exe` y genera `artifacts/installer/SOK-Setup-1.0.0-x64.exe`. `scripts/package.ps1` incorpora el modificador `-SelfContained` y limpia la salida antes de publicar. El workflow de CI instala Inno Setup con Chocolatey, compila el instalador tras las pruebas y lo publica como artefacto `instalador-sok` con 14 días de retención; el tiempo máximo del job se amplía a 30 minutos. Verificación: publicación autocontenida comprobada en local y compilación del instalador verificada en CI; las 198 pruebas siguen correctas. Pendientes del Bloque D: icono definitivo, firma de código, validación en campo (D.1–D.3) y cierre del informe. |
+| 1.16 | 14/12/2026 | **Auditoría visual y corrección de la interfaz (D.4, verificación previa a campo).** La revisión de las siete vistas y de `MainWindow` con capturas en tema claro y oscuro, a 1120 × 720 y 900 × 560, revela que el cuerpo del tutorial desaparece en tema oscuro porque `MarkdownFlowDocumentBuilder` creaba los documentos con pinceles literales del tema claro. Se sustituyen por referencias dinámicas mediante `ThemeResourceHelper` (`SetResourceReference` sobre `TextPrimaryBrush`, `TextSecondaryBrush`, `AccentBrush`, `BorderBrush`, `SurfaceSubtleBrush` y `AccentSubtleBrush`), de modo que el documento se adapta al tema sin reconstruirse. Se añaden los tokens `AccentForegroundColor`, `SuccessForegroundColor` y `SwitchThumbColor` en ambos temas y los textos sobre acento y sobre éxito alcanzan 4,5:1 o más (antes el blanco sobre `#60A5FA` daba ≈ 2,1:1). El título del paso deja de duplicarse mediante `includeLeadingTitle`, las tablas usan columnas proporcionales, el índice del tutorial se reorganiza en rejilla de 240 px, la barra inferior pasa a filas con «Saltar tutorial» en el panel lateral y el mensaje de estado solo aparece cuando aporta información. El stepper usa estados semánticos (`StepStateConverter`) con desencadenadores y recursos dinámicos, y los botones, el menú lateral y el cambio de tema incorporan token de primer plano y anillo de foco. Las siete vistas desactivan el desplazamiento horizontal, sustituyen anchos fijos por `MinWidth`/`MaxWidth` y agrupan acciones en `WrapPanel`; `MainWindow` lee la versión del ensamblado (`v1.0.0`). Verificación: renderizado fuera de pantalla de las siete vistas en ambos temas y tamaños mediante un arnés WPF temporal no versionado, 0 errores y 0 advertencias, y **214/214 pruebas correctas** (16 nuevas: convertidores del stepper, título inicial, columnas de tabla, paridad de claves entre temas, contraste WCAG AA y ausencia de colores literales). La validación visual definitiva con capturas en el equipo del usuario queda pendiente por requerir elevación. |
 
 ---
 
