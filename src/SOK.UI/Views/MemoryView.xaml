@@ -5,9 +5,12 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DesignHeight="600"
-             d:DesignWidth="900">
+             d:DesignWidth="900"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
 
             <!-- Encabezado -->
@@ -18,7 +21,7 @@
                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.75"
                               StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Fill="Transparent" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Memoria RAM" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Memoria RAM" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
                     </StackPanel>
                     <TextBlock Text="SOK mide la memoria RAM del equipo y permite devolver al sistema la memoria retenida por los procesos activos. La operación no cierra aplicaciones ni modifica la configuración persistente de Windows."
                                Style="{StaticResource BodyText}" />
@@ -111,10 +114,11 @@
                                 SmallChange="1"
                                 LargeChange="5"
                                 IsSnapToTickEnabled="True"
+                                IsMoveToPointEnabled="True"
                                 Value="{Binding AutoReleaseThreshold, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 IsEnabled="{Binding AutoReleaseEnabled}"
-                                VerticalAlignment="Center" />
-
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="Umbral de uso de RAM" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding AutoReleaseThresholdText}"
                                    Style="{StaticResource SectionTitle}"

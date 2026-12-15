@@ -6,13 +6,16 @@
              xmlns:converters="clr-namespace:SOK.UI.Converters"
              mc:Ignorable="d"
              d:DesignHeight="700"
-             d:DesignWidth="960">
+             d:DesignWidth="960"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
         <converters:ProfileTypeToGeometryConverter x:Key="ProfileTypeToGeometryConverter" />
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="ContentScroll" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="ContentScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
 
             <!-- Encabezado -->
@@ -23,7 +26,7 @@
                               Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.75"
                               StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Fill="Transparent" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Perfiles de optimización" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Perfiles de optimización" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
                     </StackPanel>
                     <TextBlock Text="Un perfil agrupa los ajustes de telemetría, servicios y memoria que SOK aplica de una sola vez. Al aplicar un perfil se crea un respaldo previo de todo lo que se modifica."
                                Style="{StaticResource BodyText}" />
@@ -32,17 +35,16 @@
                                Style="{StaticResource SectionTitle}"
                                Margin="0,14,0,0" />
 
-                    <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                Margin="0,12,0,0">
+                    <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
                         <Button Content="Actualizar"
                                 Command="{Binding RefreshCommand}"
                                 Style="{StaticResource SecondaryButton}"
-                                Margin="0,0,12,0" />
+                                Margin="0,0,12,8" />
                         <Button Content="Importar perfil JSON"
                                 Command="{Binding ImportProfileCommand}"
-                                Style="{StaticResource PrimaryButton}" />
-                    </StackPanel>
+                                Style="{StaticResource PrimaryButton}"
+                                Margin="0,0,0,8" />
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -63,12 +65,7 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
+                            <StackPanel>
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Path Data="{Binding Type, Converter={StaticResource ProfileTypeToGeometryConverter}}"
@@ -77,7 +74,8 @@
                                               StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                               Fill="Transparent" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Name}"
-                                                   Style="{StaticResource SectionTitle}" />
+                                                   Style="{StaticResource SectionTitle}"
+                                                   TextWrapping="Wrap" />
                                         <Border Background="{DynamicResource AccentSubtleBrush}"
                                                 CornerRadius="4"
                                                 Padding="6,2"
@@ -114,26 +112,24 @@
                                                Margin="0,6,0,0" />
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            VerticalAlignment="Center"
-                                            Margin="16,0,0,0">
+                                <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
                                     <Button Content="{Binding ActivateButtonText}"
                                             Command="{Binding DataContext.ActivateProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource SecondaryButton}"
-                                            Margin="0,0,8,0" />
+                                            Margin="0,0,8,8" />
                                     <Button Content="Aplicar"
                                             Command="{Binding DataContext.ApplyProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource PrimaryButton}"
-                                            Margin="0,0,8,0" />
+                                            Margin="0,0,8,8" />
                                     <Button Content="Exportar"
                                             Command="{Binding DataContext.ExportProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
-                                            Style="{StaticResource SecondaryButton}" />
-                                </StackPanel>
-                            </Grid>
+                                            Style="{StaticResource SecondaryButton}"
+                                            Margin="0,0,0,8" />
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

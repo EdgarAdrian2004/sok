@@ -37,6 +37,7 @@ public sealed class ThemeService : CommunityToolkit.Mvvm.ComponentModel.Observab
             {
                 OnPropertyChanged(nameof(IsDark));
                 OnPropertyChanged(nameof(ToggleLabel));
+                OnPropertyChanged(nameof(ToggleIconKey));
             }
         }
     }
@@ -44,6 +45,9 @@ public sealed class ThemeService : CommunityToolkit.Mvvm.ComponentModel.Observab
     public bool IsDark => string.Equals(CurrentTheme, "Dark", StringComparison.OrdinalIgnoreCase);
 
     public string ToggleLabel => IsDark ? "Tema claro" : "Tema oscuro";
+
+    /// <summary>Clave del icono que representa la acción de cambio de tema.</summary>
+    public string ToggleIconKey => IsDark ? "IconSun" : "IconMoon";
 
     /// <summary>Última escritura del tema; se expone para las pruebas.</summary>
     internal Task PendingSaveTask => _pendingSave;

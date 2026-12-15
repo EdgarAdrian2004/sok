@@ -6,12 +6,15 @@
              xmlns:converters="clr-namespace:SOK.UI.Converters"
              mc:Ignorable="d"
              d:DesignHeight="700"
-             d:DesignWidth="960">
+             d:DesignWidth="960"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
     <UserControl.Resources>
         <converters:IconKeyToGeometryConverter x:Key="IconKeyToGeometryConverter" />
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
 
             <!-- Hero -->
@@ -22,7 +25,8 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Text="Tu equipo está en buen estado"
-                               Style="{StaticResource PageTitle}" />
+                               Style="{StaticResource PageTitle}"
+                               TextWrapping="Wrap" />
                     <TextBlock Text="Resumen del estado del sistema y acciones rápidas."
                                Style="{StaticResource BodyText}"
                                Margin="0,6,0,0" />
@@ -51,7 +55,8 @@
                         </StackPanel>
                         <TextBlock Text="{Binding CpuUsageText}" Style="{StaticResource MetricValue}" Margin="0,6,0,0" />
                         <ProgressBar Value="{Binding CpuUsage}" Maximum="100"
-                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0" />
+                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0"
+                                     AutomationProperties.Name="Uso de CPU" />
                     </StackPanel>
                 </Border>
 
@@ -66,7 +71,8 @@
                         </StackPanel>
                         <TextBlock Text="{Binding RamUsageText}" Style="{StaticResource MetricValue}" Margin="0,6,0,0" />
                         <ProgressBar Value="{Binding RamUsagePercent}" Maximum="100"
-                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0" />
+                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0"
+                                     AutomationProperties.Name="Uso de memoria RAM" />
                     </StackPanel>
                 </Border>
 
@@ -82,7 +88,8 @@
                         <TextBlock Text="{Binding DiskUsageText}" Style="{StaticResource MetricValue}" Margin="0,6,0,0" />
                         <TextBlock Text="GB libres / totales" Style="{StaticResource SmallText}" Margin="0,2,0,0" />
                         <ProgressBar Value="{Binding DiskUsagePercent}" Maximum="100"
-                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0" />
+                                     Style="{StaticResource SokProgressBar}" Margin="0,14,0,0"
+                                     AutomationProperties.Name="Uso del disco del sistema" />
                     </StackPanel>
                 </Border>
             </Grid>
