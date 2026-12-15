@@ -31,6 +31,9 @@ public partial class TutorialViewModel : ObservableObject
     [ObservableProperty]
     private string statusMessage = "Cargando la guía paso a paso...";
 
+    /// <summary>Indica si hay un mensaje de estado que merezca mostrarse.</summary>
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+
     public TutorialViewModel(
         ITutorialService tutorialService,
         ISettingsRepository settingsRepository,
@@ -109,6 +112,11 @@ public partial class TutorialViewModel : ObservableObject
         NotifyCommands();
     }
 
+    partial void OnStatusMessageChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasStatusMessage));
+    }
+
     partial void OnIsBusyChanged(bool value)
     {
         RaiseStepProperties();
@@ -138,7 +146,7 @@ public partial class TutorialViewModel : ObservableObject
             CurrentIndex = Steps.Count > 0 ? 0 : -1;
             StatusMessage = Steps.Count == 0
                 ? "No se encontraron los pasos del tutorial."
-                : "Recorra la guía con los botones Anterior y Siguiente.";
+                : string.Empty;
         }
         catch (Exception ex)
         {

@@ -47,6 +47,6 @@ public partial class TutorialView : UserControl
 
         StepViewer.Document = step is null
             ? null
-            : MarkdownFlowDocumentBuilder.Build(step.ContentMarkdown);
+            : MarkdownFlowDocumentBuilder.Build(step.ContentMarkdown, includeLeadingTitle: false);
     }
 }
