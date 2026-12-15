@@ -11,6 +11,10 @@
         MinHeight="560"
         MinWidth="900"
         WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         Background="{DynamicResource BackgroundBrush}">
 
     <Window.Resources>
@@ -40,16 +44,18 @@
                 </StackPanel>
 
                 <TextBlock DockPanel.Dock="Bottom"
-                           Text="v0.1 · Sprint 5"
+                           Text="{Binding VersionText}"
                            FontFamily="Segoe UI Variable Text, Segoe UI"
                            FontSize="11"
                            Foreground="{DynamicResource SidebarTextMutedBrush}"
-                           Margin="24,16,24,0" />
+                           Margin="24,16,24,0"
+                           ToolTip="Versión instalada de SOK" />
 
                 <ListBox ItemsSource="{Binding MenuItems}"
                           SelectedItem="{Binding SelectedNavigationItem, Mode=TwoWay}"
                           Style="{StaticResource NavListBox}"
-                          ItemContainerStyle="{StaticResource NavListBoxItem}">
+                          ItemContainerStyle="{StaticResource NavListBoxItem}"
+                          AutomationProperties.Name="Módulos de SOK">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -89,17 +95,43 @@
                     BorderThickness="0,0,0,1"
                     Padding="32,20">
                 <Grid>
-                    <StackPanel>
-                        <TextBlock Text="{Binding CurrentTitle}" Style="{StaticResource PageTitle}" />
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{Binding CurrentTitle}" Style="{StaticResource PageTitle}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding CurrentSubtitle}"
                                    Style="{StaticResource BodyText}"
                                    Margin="0,4,0,0" />
                     </StackPanel>
-                    <Button Content="{Binding Theme.ToggleLabel}"
+
+                    <Button Grid.Column="1"
                             Command="{Binding ToggleThemeCommand}"
-                            Style="{StaticResource GhostButton}"
+                            Style="{StaticResource SecondaryButton}"
                             HorizontalAlignment="Right"
-                            VerticalAlignment="Center" />
+                            VerticalAlignment="Center"
+                            Margin="16,0,0,0"
+                            ToolTip="Cambiar entre tema claro y oscuro"
+                            AutomationProperties.Name="{Binding Theme.ToggleLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{Binding Theme.ToggleIconKey, Converter={StaticResource IconKeyToGeometryConverter}}"
+                                  Width="16"
+                                  Height="16"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.75"
+                                  StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  Fill="Transparent"
+                                  Stretch="Uniform"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Theme.ToggleLabel}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </Grid>
             </Border>
 

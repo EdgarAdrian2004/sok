@@ -15,6 +15,7 @@ using MdTableRow = Markdig.Extensions.Tables.TableRow;
 using WpfTable = System.Windows.Documents.Table;
 using WpfTableCell = System.Windows.Documents.TableCell;
 using WpfTableRow = System.Windows.Documents.TableRow;
+using WpfBlock = System.Windows.Documents.Block;
 
 namespace SOK.UI.Services;
 
@@ -31,26 +32,25 @@ public static class MarkdownFlowDocumentBuilder
 
     private static readonly FontFamily BodyFont = new("Segoe UI");
     private static readonly FontFamily CodeFont = new("Consolas");
-    private static readonly Brush TextBrush = CreateBrush("#0F172A");
-    private static readonly Brush SecondaryTextBrush = CreateBrush("#475569");
-    private static readonly Brush AccentBrush = CreateBrush("#2563EB");
-    private static readonly Brush BorderBrush = CreateBrush("#E2E8F0");
-    private static readonly Brush CodeBackground = CreateBrush("#F1F5F9");
-    private static readonly Brush QuoteBackground = CreateBrush("#F8FAFC");
-    private static readonly Brush TableHeaderBackground = CreateBrush("#EFF6FF");
 
     /// <summary>Construye el documento WPF a partir del Markdown indicado.</summary>
-    public static FlowDocument Build(string markdown)
+    /// <param name="markdown">Contenido en Markdown del paso.</param>
+    /// <param name="includeLeadingTitle">
+    /// Si es <see langword="false"/> y el documento comienza con un encabezado
+    /// de nivel 1, se omite para evitar duplicar el título que ya muestra la vista.
+    /// </param>
+    public static FlowDocument Build(string markdown, bool includeLeadingTitle = true)
     {
         var document = new FlowDocument
         {
             FontFamily = BodyFont,
             FontSize = 13,
-            Foreground = TextBrush,
             PagePadding = new Thickness(0),
             ColumnWidth = double.NaN,
             LineHeight = 20
         };
+
+        ThemeResourceHelper.SetBrush(document, TextElement.ForegroundProperty, "TextPrimaryBrush");
 
         if (string.IsNullOrWhiteSpace(markdown))
         {
@@ -58,7 +58,20 @@ public static class MarkdownFlowDocumentBuilder
         }
 
         var parsed = Markdig.Markdown.Parse(markdown, Pipeline);
-        AppendBlocks(parsed, document.Blocks);
+        var isFirstBlock = true;
+
+        foreach (var block in parsed)
+        {
+            if (isFirstBlock && !includeLeadingTitle && block is HeadingBlock { Level: 1 })
+            {
+                isFirstBlock = false;
+                continue;
+            }
+
+            isFirstBlock = false;
+            AppendBlock(block, document.Blocks);
+        }
+
         return document;
     }
 
@@ -103,22 +116,24 @@ public static class MarkdownFlowDocumentBuilder
                 break;
 
             case ThematicBreakBlock:
-                target.Add(new Paragraph
+                var separator = new Paragraph
                 {
-                    BorderBrush = BorderBrush,
                     BorderThickness = new Thickness(0, 0, 0, 1),
                     Margin = new Thickness(0, 8, 0, 14)
-                });
+                };
+                ThemeResourceHelper.SetBrush(separator, WpfBlock.BorderBrushProperty, "BorderBrush");
+                target.Add(separator);
                 break;
 
             case HtmlBlock html:
-                target.Add(new Paragraph(new Run(html.Lines.ToString()))
+                var htmlParagraph = new Paragraph(new Run(html.Lines.ToString()))
                 {
                     FontFamily = CodeFont,
                     FontSize = 11,
-                    Foreground = SecondaryTextBrush,
                     Margin = new Thickness(0, 0, 0, 10)
-                });
+                };
+                ThemeResourceHelper.SetBrush(htmlParagraph, TextElement.ForegroundProperty, "TextSecondaryBrush");
+                target.Add(htmlParagraph);
                 break;
 
             case ContainerBlock container:
@@ -132,9 +147,10 @@ public static class MarkdownFlowDocumentBuilder
         var paragraph = new Paragraph
         {
             FontWeight = FontWeights.SemiBold,
-            Foreground = TextBrush,
             Margin = new Thickness(0, heading.Level == 1 ? 0 : 16, 0, 8)
         };
+
+        ThemeResourceHelper.SetBrush(paragraph, TextElement.ForegroundProperty, "TextPrimaryBrush");
 
         paragraph.FontSize = heading.Level switch
         {
@@ -199,12 +215,13 @@ public static class MarkdownFlowDocumentBuilder
     {
         var section = new Section
         {
-            Background = QuoteBackground,
-            BorderBrush = AccentBrush,
             BorderThickness = new Thickness(3, 0, 0, 0),
             Padding = new Thickness(12, 6, 12, 2),
             Margin = new Thickness(0, 2, 0, 12)
         };
+
+        ThemeResourceHelper.SetBrush(section, TextElement.BackgroundProperty, "SurfaceSubtleBrush");
+        ThemeResourceHelper.SetBrush(section, WpfBlock.BorderBrushProperty, "AccentBrush");
 
         AppendBlocks(quote, section.Blocks);
         return section;
@@ -212,16 +229,18 @@ public static class MarkdownFlowDocumentBuilder
 
     private static Paragraph BuildCode(string code)
     {
-        return new Paragraph(new Run(code))
+        var paragraph = new Paragraph(new Run(code))
         {
             FontFamily = CodeFont,
             FontSize = 12,
-            Background = CodeBackground,
-            BorderBrush = BorderBrush,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12),
             Margin = new Thickness(0, 2, 0, 12)
         };
+
+        ThemeResourceHelper.SetBrush(paragraph, TextElement.BackgroundProperty, "SurfaceSubtleBrush");
+        ThemeResourceHelper.SetBrush(paragraph, WpfBlock.BorderBrushProperty, "BorderBrush");
+        return paragraph;
     }
 
     private static WpfTable BuildTable(MdTable table)
@@ -247,7 +266,10 @@ public static class MarkdownFlowDocumentBuilder
 
         for (var index = 0; index < columnCount; index++)
         {
-            flowTable.Columns.Add(new TableColumn());
+            flowTable.Columns.Add(new TableColumn
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
         }
 
         var group = new TableRowGroup();
@@ -257,17 +279,18 @@ public static class MarkdownFlowDocumentBuilder
             var flowRow = new WpfTableRow();
             if (row.IsHeader)
             {
-                flowRow.Background = TableHeaderBackground;
+                ThemeResourceHelper.SetBrush(flowRow, TextElement.BackgroundProperty, "AccentSubtleBrush");
             }
 
             foreach (var cell in row.OfType<MdTableCell>())
             {
                 var flowCell = new WpfTableCell
                 {
-                    BorderBrush = BorderBrush,
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(8, 5, 8, 5)
                 };
+
+                ThemeResourceHelper.SetBrush(flowCell, WpfTableCell.BorderBrushProperty, "BorderBrush");
 
                 if (row.IsHeader)
                 {
@@ -330,13 +353,14 @@ public static class MarkdownFlowDocumentBuilder
                     break;
 
                 case CodeInline code:
-                    target.Inlines.Add(new Run(code.Content)
+                    var codeRun = new Run(code.Content)
                     {
                         FontFamily = CodeFont,
-                        FontSize = 12,
-                        Background = CodeBackground,
-                        Foreground = AccentBrush
-                    });
+                        FontSize = 12
+                    };
+                    ThemeResourceHelper.SetBrush(codeRun, TextElement.BackgroundProperty, "SurfaceSubtleBrush");
+                    ThemeResourceHelper.SetBrush(codeRun, TextElement.ForegroundProperty, "AccentBrush");
+                    target.Inlines.Add(codeRun);
                     break;
 
                 case LinkInline link:
@@ -356,12 +380,13 @@ public static class MarkdownFlowDocumentBuilder
                     break;
 
                 case HtmlInline html:
-                    target.Inlines.Add(new Run(html.Tag)
+                    var htmlRun = new Run(html.Tag)
                     {
                         FontFamily = CodeFont,
-                        FontSize = 11,
-                        Foreground = SecondaryTextBrush
-                    });
+                        FontSize = 11
+                    };
+                    ThemeResourceHelper.SetBrush(htmlRun, TextElement.ForegroundProperty, "TextSecondaryBrush");
+                    target.Inlines.Add(htmlRun);
                     break;
 
                 case ContainerInline container:
@@ -377,11 +402,12 @@ public static class MarkdownFlowDocumentBuilder
     {
         var hyperlink = new Hyperlink
         {
-            Foreground = AccentBrush,
             TextDecorations = TextDecorations.Underline,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = italic ? FontStyles.Italic : FontStyles.Normal
         };
+
+        ThemeResourceHelper.SetBrush(hyperlink, TextElement.ForegroundProperty, "AccentBrush");
 
         if (!link.IsImage && Uri.TryCreate(link.Url, UriKind.Absolute, out var uri))
         {
@@ -418,11 +444,12 @@ public static class MarkdownFlowDocumentBuilder
     {
         var hyperlink = new Hyperlink(new Run(text))
         {
-            Foreground = AccentBrush,
             TextDecorations = TextDecorations.Underline,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = italic ? FontStyles.Italic : FontStyles.Normal
         };
+
+        ThemeResourceHelper.SetBrush(hyperlink, TextElement.ForegroundProperty, "AccentBrush");
 
         if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
@@ -468,12 +495,5 @@ public static class MarkdownFlowDocumentBuilder
         }
 
         return builder.ToString();
-    }
-
-    private static Brush CreateBrush(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        brush.Freeze();
-        return brush;
     }
 }

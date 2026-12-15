@@ -9,6 +9,7 @@
     <Color x:Key="SidebarActiveColor">#2563EB</Color>
     <Color x:Key="AccentColor">#2563EB</Color>
     <Color x:Key="AccentHoverColor">#1D4ED8</Color>
+    <Color x:Key="AccentForegroundColor">#FFFFFF</Color>
     <Color x:Key="AccentSubtleColor">#EFF6FF</Color>
     <Color x:Key="BackgroundColor">#F8FAFC</Color>
     <Color x:Key="CardColor">#FFFFFF</Color>
@@ -19,7 +20,9 @@
     <Color x:Key="TextTertiaryColor">#64748B</Color>
     <Color x:Key="BorderColor">#E2E8F0</Color>
     <Color x:Key="BorderSubtleColor">#E2E8F0</Color>
+    <Color x:Key="SwitchThumbColor">#FFFFFF</Color>
     <Color x:Key="SuccessColor">#047857</Color>
+    <Color x:Key="SuccessForegroundColor">#FFFFFF</Color>
     <Color x:Key="SuccessSubtleColor">#ECFDF5</Color>
     <Color x:Key="WarningColor">#B45309</Color>
     <Color x:Key="WarningSubtleColor">#FFFBEB</Color>
@@ -34,6 +37,7 @@
     <SolidColorBrush x:Key="SidebarTextMutedBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="{StaticResource AccentForegroundColor}" />
     <SolidColorBrush x:Key="AccentSubtleBrush" Color="{StaticResource AccentSubtleColor}" />
     <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
     <SolidColorBrush x:Key="CardBrush" Color="{StaticResource CardColor}" />
@@ -44,7 +48,9 @@
     <SolidColorBrush x:Key="TextTertiaryBrush" Color="{StaticResource TextTertiaryColor}" />
     <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}" />
     <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
+    <SolidColorBrush x:Key="SwitchThumbBrush" Color="{StaticResource SwitchThumbColor}" />
     <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="SuccessForegroundBrush" Color="{StaticResource SuccessForegroundColor}" />
     <SolidColorBrush x:Key="SuccessSubtleBrush" Color="{StaticResource SuccessSubtleColor}" />
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="WarningSubtleBrush" Color="{StaticResource WarningSubtleColor}" />

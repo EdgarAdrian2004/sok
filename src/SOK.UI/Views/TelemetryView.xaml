@@ -6,56 +6,51 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DesignHeight="600"
-             d:DesignWidth="900">
+             d:DesignWidth="900"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True">
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="ContentScroll" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="ContentScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
 
             <!-- Encabezado y acciones -->
             <Border Style="{StaticResource CardBorder}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <Path Data="{StaticResource IconGauge}" Width="20" Height="20"
-                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.75"
-                                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Fill="Transparent" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Telemetría y privacidad" Style="{StaticResource SectionTitle}" />
-                        </StackPanel>
-                        <TextBlock Text="SOK revisa las claves de telemetría y privacidad de Windows. Antes de aplicar cualquier cambio se crea un respaldo del registro con su hash SHA-256."
-                                   Style="{StaticResource BodyText}" />
-                        <TextBlock Text="{Binding SummaryText}"
-                                   Style="{StaticResource SectionTitle}"
-                                   Margin="0,14,0,0" />
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Path Data="{StaticResource IconGauge}" Width="20" Height="20"
+                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.75"
+                              StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Fill="Transparent" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Telemetría y privacidad" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
                     </StackPanel>
+                    <TextBlock Text="SOK revisa las claves de telemetría y privacidad de Windows. Antes de aplicar cualquier cambio se crea un respaldo del registro con su hash SHA-256."
+                               Style="{StaticResource BodyText}" />
+                    <TextBlock Text="{Binding SummaryText}"
+                               Style="{StaticResource SectionTitle}"
+                               Margin="0,14,0,0" />
 
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center"
-                                Margin="16,0,0,0">
+                    <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
                         <ComboBox ItemsSource="{Binding Categories}"
                                   SelectedItem="{Binding SelectedCategory}"
-                                  Width="190"
-                                  Height="34"
-                                  Margin="0,0,12,0" />
+                                  MinWidth="170"
+                                  MaxWidth="240"
+                                  Margin="0,0,12,8"
+                                  AutomationProperties.Name="Filtrar por categoría" />
                         <Button Content="Actualizar"
                                 Command="{Binding RefreshCommand}"
                                 Style="{StaticResource SecondaryButton}"
-                                Margin="0,0,12,0" />
+                                Margin="0,0,12,8" />
                         <Button Content="Privacidad máxima"
                                 Command="{Binding ApplyMaxPrivacyCommand}"
-                                Style="{StaticResource PrimaryButton}" />
-                    </StackPanel>
-                </Grid>
+                                Style="{StaticResource PrimaryButton}"
+                                Margin="0,0,0,8" />
+                    </WrapPanel>
+                </StackPanel>
             </Border>
 
             <!-- Estado de la última operación -->
@@ -77,11 +72,19 @@
                         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
                             <StackPanel>
                                 <Grid>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
-                                    <TextBlock Text="{Binding Summary}"
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Name}"
+                                               Style="{StaticResource SectionTitle}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Summary}"
                                                Style="{StaticResource SmallText}"
-                                               HorizontalAlignment="Right"
-                                               VerticalAlignment="Center" />
+                                               VerticalAlignment="Center"
+                                               Margin="12,0,0,0" />
                                 </Grid>
 
                                 <ItemsControl ItemsSource="{Binding Items}" Margin="0,8,0,0">
@@ -110,9 +113,9 @@
                                                                    TextWrapping="Wrap"
                                                                    Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}" />
 
-                                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                            <TextBlock Text="{Binding StatusText}">
-                                                                <TextBlock.Style>
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
                                                                     <Style TargetType="TextBlock" BasedOn="{StaticResource SmallText}">
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding Status}"

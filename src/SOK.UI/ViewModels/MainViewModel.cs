@@ -26,6 +26,9 @@ public partial class MainViewModel : ObservableObject
 
     public ThemeService Theme => _themeService;
 
+    /// <summary>Versión del ensamblado, mostrada en la barra lateral.</summary>
+    public string VersionText { get; } = BuildVersionText();
+
     [RelayCommand]
     private void ToggleTheme() => _themeService.Toggle();
 
@@ -77,5 +80,14 @@ public partial class MainViewModel : ObservableObject
         {
             SelectedNavigationItem = item;
         }
+    }
+
+    private static string BuildVersionText()
+    {
+        var version = typeof(MainViewModel).Assembly.GetName().Version;
+
+        return version is null
+            ? "SOK"
+            : $"v{version.Major}.{version.Minor}.{version.Build}";
     }
 }
