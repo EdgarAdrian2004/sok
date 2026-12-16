@@ -4,7 +4,7 @@
 
 > **Documento de referencia única** para el desarrollo del TAP de Edgar Adrian Flores Herrera.
 > Generado el: 29 de septiembre de 2026 - Actualizado: 14 de diciembre de 2026
-> Versión: 1.17 (segunda revisión de capturas: accesibilidad y pulido de la interfaz)
+> Versión: 1.18 (icono de la aplicación, instalador y actualización de la integración continua)
 > Estado: En desarrollo (Bloque A 5/6; Bloque B 8/8 ✅; Bloque C — Sprints 1 a 5 completados; Bloque C.5 — diseño visual completado; auditoría técnica aplicada; Bloque D en curso — D.4 completado)
 
 ---
@@ -1196,7 +1196,43 @@ Observaciones que se dejan documentadas sin cambio de código:
 - Las capturas aportadas corresponden a 1120 × 720; 900 × 560 solo se validó con el arnés.
 - El perfil predeterminado muestra el distintivo de tipo junto al nombre aunque coincidan; se
   conserva porque es necesario para perfiles importados con nombre propio.
-- El icono `.ico` de la aplicación sigue pendiente.
+- El icono `.ico` de la aplicación quedó pendiente en la v1.17; se incorpora en la v1.18.
+
+#### Detalle de D.4 (continuación) - Icono, instalador y acciones de CI (v1.18)
+
+Se incorpora el icono definitivo `SOK.ico` aportado por el autor. El archivo original contenía un
+único fotograma de 256 × 256; para evitar el escalado borroso en la barra de tareas y en el
+Explorador se generó `src/SOK.UI/Assets/sok.ico` con fotogramas de 16, 24, 32, 48, 64, 128 y
+256 px, conservando el canal alfa y el fotograma original de mayor resolución.
+
+El recurso se integra en cuatro puntos:
+
+1. **Ejecutable:** `<ApplicationIcon>` en `SOK.UI.csproj` incrusta el icono en `SOK.UI.exe`, de
+   modo que el Explorador, la barra de tareas y los accesos directos lo muestran.
+2. **Ventana:** el icono se incrusta como `<Resource>` y `MainWindow.xaml` lo referencia con
+   `Icon="Assets/sok.ico"`, con lo que la barra de título y la vista de tareas usan el mismo
+   recurso incluso antes de crear un acceso directo.
+3. **Instalador:** `SetupIconFile` en `installer/SOK.iss` usa el mismo archivo para el asistente
+   de Inno Setup y para la entrada de «Aplicaciones y características». El desinstalador hereda
+   el icono del ejecutable mediante `UninstallDisplayIcon`.
+4. **Compatibilidad:** se conservan los fotogramas pequeños porque Windows los selecciona según
+   el contexto (16 px en la barra de título, 32 px en el escritorio y 256 px en vistas grandes).
+
+Se actualizan además las acciones de GitHub Actions a versiones basadas en Node 24:
+`actions/checkout@v7`, `actions/setup-dotnet@v6` y `actions/upload-artifact@v7`. Con ello
+desaparece la advertencia de obsolescencia de Node 20 y se mantiene la publicación del instalador
+y de los resultados de las pruebas. La configuración se validó con una compilación local en Debug
+y Release, **223/223 pruebas correctas** (2 nuevas: `ApplicationIconTests`, que verifica el icono
+multirresolución y su uso en la ventana y el instalador) y la carga real de `MainWindow` con el
+icono incrustado.
+
+Observaciones vigentes:
+
+- La compilación local del instalador sigue requiriendo Inno Setup 6; el CI ya lo instala y genera
+  `SOK-Setup-1.0.0-x64.exe`. En el equipo de desarrollo no está instalado.
+- El icono de 16 px conserva el detalle del logotipo, pero por su tamaño el texto «SOK» se vuelve
+  poco legible; un icono simbólico específico para tamaños pequeños requeriría una variante de
+  diseño adicional.
 
 ---
 
@@ -1254,7 +1290,7 @@ Observaciones que se dejan documentadas sin cambio de código:
 | Implementación Sprint 3 (servicios) | C | ✅ Hecho |
 | Implementación Sprint 4 (memoria) | C | ✅ Hecho |
 | Implementación Sprint 5 (perfiles + restauración + tutorial) | C | ✅ Hecho |
-| Instalador Inno Setup | D | ⏳ Pendiente |
+| Instalador Inno Setup | D | ✅ Hecho en CI (compilación local pendiente de Inno Setup 6) |
 
 ---
 
@@ -1519,6 +1555,7 @@ Lee primero el PLAN\_MAESTRO\_SOK.md completo y luego ayúdame con:
 | 1.15 | 14/12/2026 | **Bloque D — D.4: instalador autocontenido (Inno Setup).** Se añade `installer/SOK.iss` para Inno Setup 6 con instalación por máquina en `{autopf}\SOK`, arquitectura x64, requisito de Windows 10 o superior, `AppId` estable, `AppMutex` compartido con la aplicación, accesos directos en Inicio y escritorio opcional, y entrada en «Agregar o quitar programas». La desinstalación pregunta si se eliminan la base de datos, la bitácora y los respaldos de `%LOCALAPPDATA%\SOK`; «No» es la opción predeterminada y en modo silencioso los datos se conservan. `scripts/installer.ps1` lee la versión de `SOK.UI.csproj`, publica la aplicación de forma autocontenida (`win-x64`, 481 archivos y 163,9 MB), localiza `ISCC.exe` y genera `artifacts/installer/SOK-Setup-1.0.0-x64.exe`. `scripts/package.ps1` incorpora el modificador `-SelfContained` y limpia la salida antes de publicar. El workflow de CI instala Inno Setup con Chocolatey, compila el instalador tras las pruebas y lo publica como artefacto `instalador-sok` con 14 días de retención; el tiempo máximo del job se amplía a 30 minutos. Verificación: publicación autocontenida comprobada en local y compilación del instalador verificada en CI; las 198 pruebas siguen correctas. Pendientes del Bloque D: icono definitivo, firma de código, validación en campo (D.1–D.3) y cierre del informe. |
 | 1.16 | 14/12/2026 | **Auditoría visual y corrección de la interfaz (D.4, verificación previa a campo).** La revisión de las siete vistas y de `MainWindow` con capturas en tema claro y oscuro, a 1120 × 720 y 900 × 560, revela que el cuerpo del tutorial desaparece en tema oscuro porque `MarkdownFlowDocumentBuilder` creaba los documentos con pinceles literales del tema claro. Se sustituyen por referencias dinámicas mediante `ThemeResourceHelper` (`SetResourceReference` sobre `TextPrimaryBrush`, `TextSecondaryBrush`, `AccentBrush`, `BorderBrush`, `SurfaceSubtleBrush` y `AccentSubtleBrush`), de modo que el documento se adapta al tema sin reconstruirse. Se añaden los tokens `AccentForegroundColor`, `SuccessForegroundColor` y `SwitchThumbColor` en ambos temas y los textos sobre acento y sobre éxito alcanzan 4,5:1 o más (antes el blanco sobre `#60A5FA` daba ≈ 2,1:1). El título del paso deja de duplicarse mediante `includeLeadingTitle`, las tablas usan columnas proporcionales, el índice del tutorial se reorganiza en rejilla de 240 px, la barra inferior pasa a filas con «Saltar tutorial» en el panel lateral y el mensaje de estado solo aparece cuando aporta información. El stepper usa estados semánticos (`StepStateConverter`) con desencadenadores y recursos dinámicos, y los botones, el menú lateral y el cambio de tema incorporan token de primer plano y anillo de foco. Las siete vistas desactivan el desplazamiento horizontal, sustituyen anchos fijos por `MinWidth`/`MaxWidth` y agrupan acciones en `WrapPanel`; `MainWindow` lee la versión del ensamblado (`v1.0.0`). Verificación: renderizado fuera de pantalla de las siete vistas en ambos temas y tamaños mediante un arnés WPF temporal no versionado, 0 errores y 0 advertencias, y **214/214 pruebas correctas** (16 nuevas: convertidores del stepper, título inicial, columnas de tabla, paridad de claves entre temas, contraste WCAG AA y ausencia de colores literales). La validación visual definitiva con capturas en el equipo del usuario queda pendiente por requerir elevación. |
 | 1.17 | 15/12/2026 | **Segunda revisión de capturas y accesibilidad de la interfaz (D.4).** Diez capturas reales a 1120 × 720 en ambos temas confirman que el tutorial se lee en oscuro, sin título duplicado, con tablas proporcionales, stepper con verificaciones y progreso en octavos; no hay desbordamiento horizontal y la versión del ensamblado aparece en el pie. Se corrigen: el botón primario deshabilitado (antes `Opacity=0.55` dejaba blanco sobre `#87A9F4` ≈ 2,1:1; ahora `SurfaceSubtleBrush` + `TextTertiaryBrush` + borde, 4,7:1 en claro y ≈ 6:1 en oscuro, también en secundario y fantasma); los interruptores sin nombre accesible (46 de telemetría y 29 de servicios compartían «Deshabilitar»; ahora `AutomationProperties.Name` con «Deshabilitar {nombre}» y `HelpText`); los mensajes de estado, que reciben `LiveSetting=Polite` en las siete vistas; las filas de tabla infladas por el margen de párrafo, eliminado dentro de las celdas para que el paso 6 quepa completo a 1120 × 720; el mensaje «Tutorial completado» que persistía al retroceder, ahora se limpia al cambiar de paso; el texto redundante «Perfil activo: «Ofimatico» (Ofimático)», comparado ignorando tildes, con descripciones emergentes en «Activar», «Aplicar» y «Exportar»; y el botón «Restaurar seleccionado» de Respaldos, retirado porque restauraba en silencio el primer respaldo restaurable sin selección visible, mientras cada fila conserva su propio «Restaurar». Verificación: 0 errores y 0 advertencias, **221/221 pruebas correctas** (7 nuevas: margen de celdas, limpieza del mensaje del tutorial, perfil activo coincidente y distinto, y `AccessibleNamesTests`), más renderizado del arnés con nombres accesibles en ejecución. Queda documentado que a 900 × 560 el tutorial exige desplazamiento vertical, que el nombre sembrado «Ofimatico» carece de tilde y que el icono `.ico` sigue pendiente. |
+| 1.18 | 16/12/2026 | **Icono definitivo, instalador y actualización de la integración continua (D.4).** Se incorpora `SOK.ico` con fotogramas de 16, 24, 32, 48, 64, 128 y 256 px en `src/SOK.UI/Assets/sok.ico`; `<ApplicationIcon>` lo incrusta en `SOK.UI.exe`, `<Resource>` lo publica para que `MainWindow.xaml` lo muestre en la barra de título y `SetupIconFile` lo usa en el asistente de Inno Setup. El instalador conserva `UninstallDisplayIcon` apuntando al ejecutable. Se actualizan las acciones de CI a `actions/checkout@v7`, `actions/setup-dotnet@v6` y `actions/upload-artifact@v7`, basadas en Node 24, con lo que desaparece la advertencia de Node 20. Verificación: compilaciones Debug y Release sin errores ni advertencias, icono extraído del ejecutable comprobado y **223/223 pruebas correctas** (2 nuevas de `ApplicationIconTests`). La compilación local del instalador sigue requiriendo Inno Setup 6, que no está instalado en el equipo de desarrollo; el CI lo instala y publica el artefacto. |
 
 ---
 
