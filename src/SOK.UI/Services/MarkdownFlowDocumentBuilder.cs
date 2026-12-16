@@ -307,6 +307,22 @@ public static class MarkdownFlowDocumentBuilder
                     flowCell.Blocks.Add(new Paragraph());
                 }
 
+                // Los márgenes de bloque están pensados para el cuerpo del
+                // documento; dentro de una celda inflan la fila y dejan
+                // demasiado aire entre líneas de una tabla.
+                foreach (var block in flowCell.Blocks)
+                {
+                    switch (block)
+                    {
+                        case Paragraph cellParagraph:
+                            cellParagraph.Margin = new Thickness(0);
+                            break;
+                        case List cellList:
+                            cellList.Margin = new Thickness(0);
+                            break;
+                    }
+                }
+
                 flowRow.Cells.Add(flowCell);
             }
 
