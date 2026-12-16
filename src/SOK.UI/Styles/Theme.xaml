@@ -71,6 +71,8 @@
                     <Grid>
                         <Border x:Name="FocusRing" Style="{StaticResource SokFocusRing}" />
                         <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="8"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
@@ -91,8 +93,14 @@
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
             </Trigger>
+            <!-- Deshabilitado: superficie neutra y texto terciario en lugar de
+                 atenuar el acento, que dejaba texto blanco sobre azul claro. -->
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="0.55" />
+                <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Cursor" Value="Arrow" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -137,7 +145,9 @@
                 <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="0.55" />
+                <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+                <Setter Property="Cursor" Value="Arrow" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -180,7 +190,8 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="0.55" />
+                <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+                <Setter Property="Cursor" Value="Arrow" />
             </Trigger>
         </Style.Triggers>
     </Style>
