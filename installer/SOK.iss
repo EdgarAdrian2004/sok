@@ -34,6 +34,8 @@ OutputBaseFilename=SOK-Setup-{#MyAppVersion}-x64
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Icono del instalador y de la entrada de Programs and Features.
+SetupIconFile=..\src\SOK.UI\Assets\sok.ico
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

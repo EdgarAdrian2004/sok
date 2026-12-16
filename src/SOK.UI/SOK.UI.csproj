@@ -30,8 +30,13 @@
     <Company>IESTP Trujillo</Company>
     <Copyright>© 2026 Edgar Adrian Flores Herrera</Copyright>
 
-    <!-- Pendiente: activar cuando exista el recurso Assets\sok.ico. -->
-    <!-- <ApplicationIcon>Assets\sok.ico</ApplicationIcon> -->
+    <!-- Icono del ejecutable y de la ventana principal. -->
+    <ApplicationIcon>Assets\sok.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Se incrusta tambien como recurso para que MainWindow pueda usarlo. -->
+    <Resource Include="Assets\sok.ico" />
+  </ItemGroup>
 
 </Project>
