@@ -53,7 +53,7 @@
                     Margin="0,16,0,0"
                     Padding="16">
                 <StackPanel>
-                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" />
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{Binding LastBackupText}"
                                Style="{StaticResource SmallText}"
                                Margin="0,4,0,0" />
@@ -117,16 +117,19 @@
                                             Command="{Binding DataContext.ActivateProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource SecondaryButton}"
+                                            ToolTip="Marcar este perfil como activo para la sesión, sin modificar el sistema"
                                             Margin="0,0,8,8" />
                                     <Button Content="Aplicar"
                                             Command="{Binding DataContext.ApplyProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource PrimaryButton}"
+                                            ToolTip="Aplicar los ajustes de este perfil al sistema; SOK crea un respaldo antes de modificar"
                                             Margin="0,0,8,8" />
                                     <Button Content="Exportar"
                                             Command="{Binding DataContext.ExportProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}"
                                             Style="{StaticResource SecondaryButton}"
+                                            ToolTip="Guardar este perfil como archivo JSON"
                                             Margin="0,0,0,8" />
                                 </WrapPanel>
                             </StackPanel>
