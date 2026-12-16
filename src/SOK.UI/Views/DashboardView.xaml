@@ -126,7 +126,7 @@
                             <Button Content="Crear respaldo completo" Command="{Binding CreateBackupCommand}"
                                     Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" />
                         </StackPanel>
-                        <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" Margin="0,16,0,0" />
+                        <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Text="{Binding LastBackupPath}" Style="{StaticResource SmallText}" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
