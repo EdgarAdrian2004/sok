@@ -4,7 +4,7 @@
 
 > **Documento de referencia única** para el desarrollo del TAP de Edgar Adrian Flores Herrera.
 > Generado el: 29 de septiembre de 2026 - Actualizado: 14 de diciembre de 2026
-> Versión: 1.16 (auditoría visual y corrección de la interfaz)
+> Versión: 1.17 (segunda revisión de capturas: accesibilidad y pulido de la interfaz)
 > Estado: En desarrollo (Bloque A 5/6; Bloque B 8/8 ✅; Bloque C — Sprints 1 a 5 completados; Bloque C.5 — diseño visual completado; auditoría técnica aplicada; Bloque D en curso — D.4 completado)
 
 ---
@@ -1132,8 +1132,71 @@ compone el contenedor real con los servicios de la aplicación, las siete vistas
 convertidores del stepper, del generador de Markdown con y sin título inicial, de las columnas
 proporcionales de las tablas, de la paridad de claves entre temas, del contraste WCAG AA de los
 textos sobre acento y éxito, y de ausencia de colores literales en XAML. La suite pasa de 198 a
-**214 pruebas correctas**. La validación final con capturas en el equipo del usuario queda
-pendiente, porque la aplicación requiere elevación para ejecutarse.
+**214 pruebas correctas**. La validación visual definitiva con capturas en el equipo del usuario queda
+pendiente por requerir elevación.
+
+#### Detalle de D.4 (continuación) - Segunda revisión de capturas y accesibilidad (v1.17)
+
+El usuario aportó diez capturas tomadas con la aplicación real a 1120 × 720 en ambos temas
+(`Panel de control`, `Telemetría y privacidad`, `Servicios`, `Memoria RAM`, `Respaldos`, `Perfiles`
+y el tutorial en los pasos 1, 2, 4 y 6). La revisión confirmó que las correcciones de la v1.16
+surtieron efecto:
+
+- El cuerpo del tutorial se lee en tema oscuro y claro, sin título duplicado, con tablas
+  proporcionales, índice en rejilla y stepper con marca de verificación en los pasos completados.
+- La barra de progreso del tutorial avanza en octavos (1/8, 2/8, 4/8, 6/8) y la barra inferior
+  cabe sin desbordarse.
+- Los textos sobre botones primarios usan primer plano oscuro en tema oscuro (`#0B1120` sobre
+  `#60A5FA`) y blanco en tema claro; las etiquetas de estado y los distintivos conservan
+  contraste AA.
+- La versión `v1.0.0` aparece en el pie del menú lateral y no hay desplazamiento horizontal en
+  ninguna vista.
+
+Defectos y mejoras detectados en esta revisión:
+
+1. **Botón primario deshabilitado ilegible.** El estado deshabilitado aplicaba `Opacity=0.55`:
+   en tema claro el blanco sobre el azul atenuado (`#87A9F4`) queda en ≈ 2,1:1 y en oscuro el
+   resultado era turbio. Se sustituye por tokens (`SurfaceSubtleBrush`, `TextTertiaryBrush` y
+   `BorderBrush`) con borde de 1 px y cursor de flecha, tanto en `PrimaryButton` como en
+   `SecondaryButton` y `GhostButton`. El texto queda en 4,7:1 (claro) y ≈ 6:1 (oscuro).
+2. **Interruptores sin nombre accesible.** Las 46 claves de telemetría y los 29 servicios
+   compartían la etiqueta «Deshabilitar», de modo que un lector de pantalla anunciaba la misma
+   casilla decenas de veces sin indicar a qué elemento pertenece. Se añade
+   `AutomationProperties.Name` enlazado al nombre del elemento con el formato
+   «Deshabilitar {nombre}» y `AutomationProperties.HelpText` que explica que activado significa
+   deshabilitado. Verificado en ejecución con el arnés: «Deshabilitar Frecuencia de comentarios».
+3. **Mensajes de estado no anunciados.** Los siete mensajes de estado de las vistas reciben
+   `AutomationProperties.LiveSetting="Polite"` para que el lector de pantalla anuncie el
+   resultado de cada operación.
+4. **Filas de tabla demasiado altas.** Cada celda heredaba el margen inferior de párrafo
+   (10 px), lo que inflaba las filas y obligaba a desplazarse incluso a 1120 × 720. El generador
+   de Markdown elimina los márgenes de bloque dentro de las celdas; el paso 6 del tutorial se ve
+   completo en 1120 × 720.
+5. **Mensaje «Tutorial completado» persistente.** Al volver a un paso anterior seguía mostrándose
+   el mensaje de la última acción. `TutorialViewModel` limpia el mensaje al cambiar de paso.
+6. **Texto redundante del perfil activo.** «Perfil activo: «Ofimatico» (Ofimático)» repetía el
+   tipo porque el nombre sembrado y la etiqueta del tipo solo difieren en la tilde. La comparación
+   ignora tildes y mayúsculas, y los botones «Activar», «Aplicar» y «Exportar» reciben
+   descripciones emergentes que aclaran su alcance.
+7. **Acción engañosa en Respaldos.** El botón «Restaurar seleccionado» de la cabecera restauraba
+   en silencio el primer respaldo restaurable (`SelectedBackup`), sin que existiera selección
+   visible en la lista. Se retira; cada respaldo conserva su propio botón «Restaurar», que indica
+   el destino sin ambigüedad.
+
+Pruebas: se añaden 7 casos (margen de celdas de tabla, limpieza del mensaje del tutorial, texto
+del perfil activo coincidente y distinto, y `AccessibleNamesTests` con nombres de interruptores y
+regiones vivas). La suite pasa de 214 a **221 pruebas correctas**, con 0 errores y 0 advertencias.
+
+Observaciones que se dejan documentadas sin cambio de código:
+
+- A 900 × 560 el cuerpo del tutorial exige desplazamiento vertical para ver la tabla completa; no
+  hay desbordamiento horizontal y los botones permanecen visibles.
+- El nombre sembrado del perfil en `docs/db/SOK_DDL.sql` es «Ofimatico» sin tilde. Corregirlo
+  exigiría migrar bases existentes; se recomienda para una versión futura.
+- Las capturas aportadas corresponden a 1120 × 720; 900 × 560 solo se validó con el arnés.
+- El perfil predeterminado muestra el distintivo de tipo junto al nombre aunque coincidan; se
+  conserva porque es necesario para perfiles importados con nombre propio.
+- El icono `.ico` de la aplicación sigue pendiente.
 
 ---
 
@@ -1455,6 +1518,7 @@ Lee primero el PLAN\_MAESTRO\_SOK.md completo y luego ayúdame con:
 | 1.14 | 10/12/2026 | **Auditoría técnica integral (fases 0 a 4).** Se corrige la estabilidad, el rendimiento y la trazabilidad del producto sin cambiar el stack ni la arquitectura de cuatro capas. **Fase 0:** configuración de compilación centralizada, `.editorconfig`, `.gitattributes`, perfil de publicación `win-x64`, corrección del icono de `BackupsView` y revisión estática con nivel `latest-minimum`. **Fase 1:** respaldo estricto del registro que aborta si una clave existente no se exporta y registra las inexistentes como «no requiere respaldo»; restauración que poda únicamente las claves administradas por `TelemetryCatalog` y nunca elimina por completo `HKLM\SYSTEM\...\DiagTrack`; respaldos de servicios con hash SHA-256 y carpetas únicas; verificación de integridad y respaldo previo a toda restauración; devolución de cada servicio a su tipo de inicio anterior; mensajes de la interfaz alineados con el resultado real. **Fase 2:** bitácora en archivo con rotación diaria y purga a 90 días; retención automática de 10 respaldos completos; manejo global de excepciones e instancia única; importación de perfiles transaccional; `busy_timeout` de 5 s y migraciones controladas con `PRAGMA user_version`. **Fase 3:** el panel de control abandona WMI en el camino caliente y usa `GetSystemTimes`, `GlobalMemoryStatusEx` y `DriveInfo` con datos estáticos cacheados; `Start`/`Stop` idempotentes ligados a `Loaded`/`Unloaded`; telemetría con tipo `Qword`, notas por clave, texto secundario y lectura explícita de `Registry64`; liberación de memoria que excluye el proceso propio y los procesos críticos e informa `ProcessesSkipped`. **Fase 4:** los respaldos creados por telemetría y servicios exponen `BackupId` y la aplicación de perfiles enlaza el último respaldo con la bitácora; los ajustes por defecto de los perfiles base se completan una sola vez en el arranque y no como efecto secundario de las consultas; el arranque y la carga del tema son asíncronos y no bloquean el hilo de la interfaz; se verificó que ambas invocaciones de `reg.exe` tienen tiempo de espera y drenaje paralelo de flujos; se añadieron pruebas de `ThemeService` y `NavigationService`. Verificación: 0 errores y 0 advertencias en Debug y Release, **198/198 pruebas correctas** (31 nuevas). Deuda técnica registrada: `global.json` pendiente de la instalación del SDK de .NET 8 en el equipo de desarrollo y `Directory.Packages.props` pospuesto. |
 | 1.15 | 14/12/2026 | **Bloque D — D.4: instalador autocontenido (Inno Setup).** Se añade `installer/SOK.iss` para Inno Setup 6 con instalación por máquina en `{autopf}\SOK`, arquitectura x64, requisito de Windows 10 o superior, `AppId` estable, `AppMutex` compartido con la aplicación, accesos directos en Inicio y escritorio opcional, y entrada en «Agregar o quitar programas». La desinstalación pregunta si se eliminan la base de datos, la bitácora y los respaldos de `%LOCALAPPDATA%\SOK`; «No» es la opción predeterminada y en modo silencioso los datos se conservan. `scripts/installer.ps1` lee la versión de `SOK.UI.csproj`, publica la aplicación de forma autocontenida (`win-x64`, 481 archivos y 163,9 MB), localiza `ISCC.exe` y genera `artifacts/installer/SOK-Setup-1.0.0-x64.exe`. `scripts/package.ps1` incorpora el modificador `-SelfContained` y limpia la salida antes de publicar. El workflow de CI instala Inno Setup con Chocolatey, compila el instalador tras las pruebas y lo publica como artefacto `instalador-sok` con 14 días de retención; el tiempo máximo del job se amplía a 30 minutos. Verificación: publicación autocontenida comprobada en local y compilación del instalador verificada en CI; las 198 pruebas siguen correctas. Pendientes del Bloque D: icono definitivo, firma de código, validación en campo (D.1–D.3) y cierre del informe. |
 | 1.16 | 14/12/2026 | **Auditoría visual y corrección de la interfaz (D.4, verificación previa a campo).** La revisión de las siete vistas y de `MainWindow` con capturas en tema claro y oscuro, a 1120 × 720 y 900 × 560, revela que el cuerpo del tutorial desaparece en tema oscuro porque `MarkdownFlowDocumentBuilder` creaba los documentos con pinceles literales del tema claro. Se sustituyen por referencias dinámicas mediante `ThemeResourceHelper` (`SetResourceReference` sobre `TextPrimaryBrush`, `TextSecondaryBrush`, `AccentBrush`, `BorderBrush`, `SurfaceSubtleBrush` y `AccentSubtleBrush`), de modo que el documento se adapta al tema sin reconstruirse. Se añaden los tokens `AccentForegroundColor`, `SuccessForegroundColor` y `SwitchThumbColor` en ambos temas y los textos sobre acento y sobre éxito alcanzan 4,5:1 o más (antes el blanco sobre `#60A5FA` daba ≈ 2,1:1). El título del paso deja de duplicarse mediante `includeLeadingTitle`, las tablas usan columnas proporcionales, el índice del tutorial se reorganiza en rejilla de 240 px, la barra inferior pasa a filas con «Saltar tutorial» en el panel lateral y el mensaje de estado solo aparece cuando aporta información. El stepper usa estados semánticos (`StepStateConverter`) con desencadenadores y recursos dinámicos, y los botones, el menú lateral y el cambio de tema incorporan token de primer plano y anillo de foco. Las siete vistas desactivan el desplazamiento horizontal, sustituyen anchos fijos por `MinWidth`/`MaxWidth` y agrupan acciones en `WrapPanel`; `MainWindow` lee la versión del ensamblado (`v1.0.0`). Verificación: renderizado fuera de pantalla de las siete vistas en ambos temas y tamaños mediante un arnés WPF temporal no versionado, 0 errores y 0 advertencias, y **214/214 pruebas correctas** (16 nuevas: convertidores del stepper, título inicial, columnas de tabla, paridad de claves entre temas, contraste WCAG AA y ausencia de colores literales). La validación visual definitiva con capturas en el equipo del usuario queda pendiente por requerir elevación. |
+| 1.17 | 15/12/2026 | **Segunda revisión de capturas y accesibilidad de la interfaz (D.4).** Diez capturas reales a 1120 × 720 en ambos temas confirman que el tutorial se lee en oscuro, sin título duplicado, con tablas proporcionales, stepper con verificaciones y progreso en octavos; no hay desbordamiento horizontal y la versión del ensamblado aparece en el pie. Se corrigen: el botón primario deshabilitado (antes `Opacity=0.55` dejaba blanco sobre `#87A9F4` ≈ 2,1:1; ahora `SurfaceSubtleBrush` + `TextTertiaryBrush` + borde, 4,7:1 en claro y ≈ 6:1 en oscuro, también en secundario y fantasma); los interruptores sin nombre accesible (46 de telemetría y 29 de servicios compartían «Deshabilitar»; ahora `AutomationProperties.Name` con «Deshabilitar {nombre}» y `HelpText`); los mensajes de estado, que reciben `LiveSetting=Polite` en las siete vistas; las filas de tabla infladas por el margen de párrafo, eliminado dentro de las celdas para que el paso 6 quepa completo a 1120 × 720; el mensaje «Tutorial completado» que persistía al retroceder, ahora se limpia al cambiar de paso; el texto redundante «Perfil activo: «Ofimatico» (Ofimático)», comparado ignorando tildes, con descripciones emergentes en «Activar», «Aplicar» y «Exportar»; y el botón «Restaurar seleccionado» de Respaldos, retirado porque restauraba en silencio el primer respaldo restaurable sin selección visible, mientras cada fila conserva su propio «Restaurar». Verificación: 0 errores y 0 advertencias, **221/221 pruebas correctas** (7 nuevas: margen de celdas, limpieza del mensaje del tutorial, perfil activo coincidente y distinto, y `AccessibleNamesTests`), más renderizado del arnés con nombres accesibles en ejecución. Queda documentado que a 900 × 560 el tutorial exige desplazamiento vertical, que el nombre sembrado «Ofimatico» carece de tilde y que el icono `.ico` sigue pendiente. |
 
 ---
 
