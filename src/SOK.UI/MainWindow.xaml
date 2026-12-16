@@ -6,6 +6,7 @@
         xmlns:converters="clr-namespace:SOK.UI.Converters"
         mc:Ignorable="d"
         Title="SOK — System Optimization Key"
+        Icon="Assets/sok.ico"
         Height="720"
         Width="1120"
         MinHeight="560"
