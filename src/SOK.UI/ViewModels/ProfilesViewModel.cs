@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SOK.Application.Abstractions;
@@ -127,9 +129,13 @@ public partial class ProfilesViewModel : ObservableObject
             Profiles.Add(new ProfileItemViewModel(profile, active?.Id == profile.Id));
         }
 
+        var activeType = active is null ? string.Empty : ActiveTypeText(active.Type);
+
         ActiveProfileText = active is null
             ? "Sin perfil activo"
-            : $"Perfil activo: «{active.Name}» ({ActiveTypeText(active.Type)})";
+            : SameTextIgnoringAccents(active.Name, activeType)
+                ? $"Perfil activo: «{active.Name}»"
+                : $"Perfil activo: «{active.Name}» ({activeType})";
 
         SelectedProfile = Profiles.FirstOrDefault(item => item.IsActive)
                           ?? Profiles.FirstOrDefault();
@@ -284,6 +290,35 @@ public partial class ProfilesViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Compara dos textos ignorando mayúsculas y tildes: el nombre guardado
+    /// del perfil («Ofimatico») y la etiqueta del tipo («Ofimático») pueden
+    /// diferir solo en la acentuación.
+    /// </summary>
+    private static bool SameTextIgnoringAccents(string? left, string? right) =>
+        string.Equals(StripDiacritics(left), StripDiacritics(right), StringComparison.OrdinalIgnoreCase);
+
+    private static string StripDiacritics(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        var normalized = value.Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+
+        foreach (var character in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static string ActiveTypeText(SOK.Domain.Enums.ProfileType type) =>

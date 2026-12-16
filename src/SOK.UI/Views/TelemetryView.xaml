@@ -58,7 +58,7 @@
                     Margin="0,16,0,0"
                     Padding="16">
                 <StackPanel>
-                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" />
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Text="{Binding LastBackupText}"
                                Style="{StaticResource SmallText}"
                                Margin="0,4,0,0" />
@@ -147,7 +147,9 @@
                                                               Content="Deshabilitar"
                                                               Style="{StaticResource SokToggleSwitch}"
                                                               VerticalAlignment="Center"
-                                                              Margin="16,0,0,0" />
+                                                              Margin="16,0,0,0"
+                                                              AutomationProperties.Name="{Binding DisplayName, StringFormat='Deshabilitar {0}'}"
+                                                              AutomationProperties.HelpText="Activado significa que la clave está deshabilitada. Al desactivarlo se restaura su valor original." />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

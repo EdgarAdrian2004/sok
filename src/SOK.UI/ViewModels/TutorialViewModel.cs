@@ -108,6 +108,9 @@ public partial class TutorialViewModel : ObservableObject
 
     partial void OnCurrentIndexChanged(int value)
     {
+        // El mensaje de estado describe la acción anterior (por ejemplo,
+        // «Tutorial completado»); al cambiar de paso deja de ser cierto.
+        StatusMessage = string.Empty;
         RaiseStepProperties();
         NotifyCommands();
     }

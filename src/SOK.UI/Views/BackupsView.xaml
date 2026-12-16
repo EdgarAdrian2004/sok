@@ -33,10 +33,6 @@
                                 Command="{Binding RefreshCommand}"
                                 Style="{StaticResource SecondaryButton}"
                                 Margin="0,0,12,8" />
-                        <Button Content="Restaurar seleccionado"
-                                Command="{Binding RestoreCommand}"
-                                Style="{StaticResource PrimaryButton}"
-                                Margin="0,0,0,8" />
                     </WrapPanel>
                 </StackPanel>
             </Border>
@@ -45,7 +41,9 @@
             <Border Style="{StaticResource CardBorder}"
                     Margin="0,16,0,0"
                     Padding="16">
-                <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource BodyText}" />
+                <TextBlock Text="{Binding StatusMessage}"
+                           Style="{StaticResource BodyText}"
+                           AutomationProperties.LiveSetting="Polite" />
             </Border>
 
             <!-- Lista de respaldos -->
