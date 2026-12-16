@@ -28,10 +28,10 @@ jobs:
 
     steps:
       - name: Descargar el codigo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
           cache: true
@@ -57,7 +57,7 @@ jobs:
         run: ./scripts/installer.ps1 -Configuration Release
 
       - name: Publicar el instalador
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: instalador-sok
           path: artifacts/installer/*.exe
@@ -94,7 +94,7 @@ jobs:
 
       - name: Publicar los resultados
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: resultados-pruebas
           path: artifacts/test-results
