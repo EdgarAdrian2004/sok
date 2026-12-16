@@ -103,6 +103,22 @@ public sealed class TutorialViewModelTests
     }
 
     [Fact]
+    public async Task NextCommand_LimpiaElMensajeDeEstado()
+    {
+        var settings = new Mock<ISettingsRepository>();
+        var navigation = new Mock<INavigationService>();
+        var viewModel = CreateViewModel(settings: settings, navigation: navigation);
+        await viewModel.InitializationTask;
+
+        await viewModel.SkipCommand.ExecuteAsync(null);
+        Assert.Contains("omitido", viewModel.StatusMessage);
+
+        viewModel.NextCommand.Execute(null);
+
+        Assert.False(viewModel.HasStatusMessage);
+    }
+
+    [Fact]
     public async Task SkipCommand_GuardaLaMarcaYNavegaAlPanel()
     {
         var settings = new Mock<ISettingsRepository>();

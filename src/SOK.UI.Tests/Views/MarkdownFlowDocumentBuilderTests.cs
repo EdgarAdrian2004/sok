@@ -154,6 +154,23 @@ public sealed class MarkdownFlowDocumentBuilderTests
         Assert.All(table.Columns, column => Assert.Equal(GridUnitType.Star, column.Width.GridUnitType));
     });
 
+    [Fact]
+    public void Build_LasCeldasDeTablaNoAgreganMargenInferior() => RunInSta(() =>
+    {
+        var document = MarkdownFlowDocumentBuilder.Build(
+            """
+            | Tipo | Contenido |
+            | --- | --- |
+            | Registro | Claves del registro exportadas. |
+            """);
+
+        var table = document.Blocks.OfType<Table>().Single();
+        var cell = table.RowGroups[0].Rows[1].Cells[0];
+        var paragraph = cell.Blocks.OfType<Paragraph>().Single();
+
+        Assert.Equal(new Thickness(0), paragraph.Margin);
+    });
+
     private static IEnumerable<T> Descendants<T>(InlineCollection inlines)
         where T : Inline
     {

@@ -37,6 +37,48 @@ public sealed class ProfilesViewModelTests
     }
 
     [Fact]
+    public async Task LoadAsync_CuandoElNombreCoincideConElTipo_NoRepiteElTipo()
+    {
+        // El nombre sembrado en la base («Ofimatico») y la etiqueta del tipo
+        // («Ofimático») difieren solo en la tilde.
+        var manager = new Mock<IProfileManager>();
+        manager
+            .Setup(service => service.GetAllProfilesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Profile>
+            {
+                new() { Id = 1, Name = "Ofimatico", Type = ProfileType.Ofimatico }
+            });
+        manager
+            .Setup(service => service.GetActiveProfileAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Profile { Id = 1, Name = "Ofimatico", Type = ProfileType.Ofimatico });
+
+        var viewModel = CreateViewModel(manager);
+        await viewModel.InitializationTask;
+
+        Assert.Equal("Perfil activo: «Ofimatico»", viewModel.ActiveProfileText);
+    }
+
+    [Fact]
+    public async Task LoadAsync_CuandoElNombreDifiereDelTipo_MuestraAmbos()
+    {
+        var manager = new Mock<IProfileManager>();
+        manager
+            .Setup(service => service.GetAllProfilesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Profile>
+            {
+                new() { Id = 1, Name = "Oficina", Type = ProfileType.Ofimatico }
+            });
+        manager
+            .Setup(service => service.GetActiveProfileAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Profile { Id = 1, Name = "Oficina", Type = ProfileType.Ofimatico });
+
+        var viewModel = CreateViewModel(manager);
+        await viewModel.InitializationTask;
+
+        Assert.Equal("Perfil activo: «Oficina» (Ofimático)", viewModel.ActiveProfileText);
+    }
+
+    [Fact]
     public async Task ActivateProfileCommand_PersisteElPerfilSeleccionado()
     {
         var manager = CreateManagerWithProfiles();
